@@ -41,6 +41,8 @@ target_link_libraries(multimedia_package_consumer PRIVATE StormByte::Multimedia)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 	target_compile_options(multimedia_package_consumer PRIVATE -Wno-changes-meaning)
 endif()
+# The consumer uses headers and does not import C++ modules.
 set_target_properties(multimedia_package_consumer PROPERTIES
+	CXX_SCAN_FOR_MODULES OFF
 	RUNTIME_OUTPUT_DIRECTORY "$<1:${CMAKE_BINARY_DIR}/bin>"
 )
