@@ -12,8 +12,8 @@
 	url = https://github.com/xiph/vorbis.git
 [submodule "FFmpeg"]
 	path = thirdparty/ffmpeg/src
-	url = https://gitlab.freedesktop.org/gstreamer/meson-ports/ffmpeg.git
-	branch = meson-9.0
+	url = https://gitlab.freedesktop.org/amyspark/ffmpeg.git
+	branch = update-meson-9.1
 [submodule "VPX codec"]
 	path = thirdparty/ffmpeg/plugins/codecs/video/vpx/src
 	url = https://gitlab.freedesktop.org/gstreamer/meson-ports/libvpx.git

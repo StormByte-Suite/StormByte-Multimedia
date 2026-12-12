@@ -13,17 +13,17 @@ Subject: [PATCH 8/8] tests/api: cover Matroska byte seek after EOF
  create mode 100644 tests/ref/fate/api-seek-byte-mkv
 
 diff --git a/tests/api/Makefile b/tests/api/Makefile
-index 987db1b785..f36b190d5a 100644
+index 7da5f6da32..15fe68e314 100644
 --- a/tests/api/Makefile
 +++ b/tests/api/Makefile
-@@ -2,6 +2,7 @@ APITESTPROGS-$(call ENCDEC, FLAC, FLAC) += api-flac
- APITESTPROGS-$(call DEMDEC, H264, H264) += api-h264
- APITESTPROGS-$(call DEMDEC, H264, H264) += api-h264-slice
+@@ -7,5 +7,6 @@ APITESTPROGS-$(CONFIG_MOVTEXT_ENCODER)  += api-movtext
+ APITESTPROGS-$(call ALLYES, HEVC_MP4TOANNEXB_BSF HEVC_DECODER) += api-hevc-mp4toannexb
  APITESTPROGS-yes += api-seek api-dump-stream-meta
 +APITESTPROGS-yes += api-seek-byte
  APITESTPROGS-$(call DEMDEC, H263, H263) += api-band
  APITESTPROGS-$(HAVE_THREADS) += api-threadmessage
- APITESTPROGS-$(call ALLYES, H261_ENCODER H261_PARSER) += api-enc-parser
+ APITESTPROGS-$(CONFIG_AVCODEC) += api-enc-info
+ APITESTPROGS-$(CONFIG_PCM_S16LE_DECODER) += api-skip-samples
 diff --git a/tests/api/api-seek-byte-test.c b/tests/api/api-seek-byte-test.c
 new file mode 100644
 index 0000000000..b7a4ca42a0

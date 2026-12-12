@@ -337,7 +337,7 @@ encoder tests now also pass when the independent OpenH264 fixes below are
 applied; do not attribute those library fixes to this FFmpeg series.
 
 Patches:
-- [0009: Opus delay pointers](../thirdparty/ffmpeg/0009-opusdec-initialize-active-channel-delay-pointers.patch)
+- 0009: Opus delay pointers (incorporated upstream in FFmpeg 9.1)
 - [0010: Dolby Vision input padding](../thirdparty/ffmpeg/0010-itut35-pad-dolby-vision-payloads.patch)
 - [0011: OpenH264 profile translation](../thirdparty/ffmpeg/0011-libopenh264enc-map-constrained-baseline.patch)
 
