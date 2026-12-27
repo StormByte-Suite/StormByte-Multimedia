@@ -39,7 +39,9 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
 
 ## [Unreleased]
 
-[Unreleased]: https://github.com/StormByte-Suite/StormByte-Multimedia/compare/3.3.2...HEAD
+[Unreleased]: https://github.com/StormByte-Suite/StormByte-Multimedia/compare/3.3.3...HEAD
+
+## [3.3.3] - 2026-12-27
 
 ### Changed
 
@@ -52,6 +54,8 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
   stays four device windows and is the lookback kept across a pressure
   flush. Both require the unreleased Buffer writer. The Buffer version pin
   stays at 4.0.0 until the next bump.
+
+[3.3.3]: https://github.com/StormByte-Suite/StormByte-Multimedia/compare/3.3.2...3.3.3
 
 ## [3.3.2] - 2026-11-13
 
