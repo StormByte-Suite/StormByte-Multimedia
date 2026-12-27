@@ -108,13 +108,15 @@ namespace StormByte {
 			/**
 			 * @brief Builds a local writer preserving System's transfer window with a RAM-aware dirty-page budget.
 			 * @param path Local file path, already converted to a Safe string.
-			 * @return Writer owner. Dirty pages are capped at the smaller of 16 MiB
-			 *         or one sixty-fourth of available RAM, with a 1 MiB fallback/floor.
+			 * @return Writer owner. Dirty pages are capped at the smaller of 256 MiB
+			 *         or one sixty-fourth of available RAM, with a 1 MiB floor.
+			 *         BackPressure stays four device windows: Buffer keeps that
+			 *         lookback resident when a pressure burst flushes older pages.
 			 */
 			inline StormByte::Safe::Unique<StormByte::Buffer::IO::BufferedLocationWriter>
 			MakeLocalFileWriter(StormByte::Safe::String path) {
 				constexpr std::uint64_t fallbackBytes = 1024ull * 1024ull;
-				constexpr std::uint64_t maximumBytes = 16ull * 1024ull * 1024ull;
+				constexpr std::uint64_t maximumBytes = 256ull * 1024ull * 1024ull;
 				const std::uint64_t availableBytes = static_cast<std::uint64_t>(
 					StormByte::System::Host::AvailableMemory());
 				const std::uint64_t budget = availableBytes == 0

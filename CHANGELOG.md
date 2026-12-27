@@ -48,8 +48,10 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
   `ReadAhead` is a 1 MiB floor. The live window grows toward that cap only
   while the consumer lags the origin, which requires the unreleased
   `BufferedReader` prefetch. The 64 KiB FFmpeg read callback is unchanged.
-  The writer dirty-page cap stays 16 MiB. The Buffer version pin stays at
-  4.0.0 until the next bump.
+  Local writers use the same 256 MiB / one-sixty-fourth cap. `BackPressure`
+  stays four device windows and is the lookback kept across a pressure
+  flush. Both require the unreleased Buffer writer. The Buffer version pin
+  stays at 4.0.0 until the next bump.
 
 ## [3.3.2] - 2026-11-13
 
