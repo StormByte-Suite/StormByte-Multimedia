@@ -79,15 +79,17 @@ namespace StormByte {
 			/**
 			 * @brief Builds a local reader with a RAM-aware cache ceiling.
 			 * @param path Local file path, already converted to a Safe string.
-		 * @return Reader owner. Cache allocation remains lazy and is capped at
-			 *         the smaller of 64 MiB or one sixty-fourth of available RAM,
-			 *         with a 1 MiB fallback/floor.
+			 * @return Reader owner. Cache allocation remains lazy and is capped at
+			 *         the smaller of 256 MiB or one sixty-fourth of available RAM,
+			 *         with a 1 MiB floor. ReadAhead is a 1 MiB prefetch floor.
+			 *         The live window grows toward the cap only while the consumer
+			 *         lags the origin. That growth is provided by Buffer.
 			 */
 			inline StormByte::Safe::Unique<StormByte::Buffer::IO::BufferedLocationReader>
 			MakeLocalFileReader(StormByte::Safe::String path) {
 				constexpr std::uint64_t fallbackBytes = 1024ull * 1024ull;
-				constexpr std::uint64_t maximumBytes = 16ull * 1024ull * 1024ull;
-				constexpr std::uint64_t maximumReadAheadBytes = 8ull * 1024ull * 1024ull;
+				constexpr std::uint64_t maximumBytes = 256ull * 1024ull * 1024ull;
+				constexpr std::uint64_t maximumReadAheadBytes = 1ull * 1024ull * 1024ull;
 				const std::uint64_t availableBytes = static_cast<std::uint64_t>(
 					StormByte::System::Host::AvailableMemory());
 				const std::uint64_t budget = availableBytes == 0
