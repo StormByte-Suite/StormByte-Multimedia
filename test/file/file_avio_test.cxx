@@ -60,9 +60,21 @@ namespace {
 				if (m_fail)
 					return {Status::Error, 0};
 				std::unique_lock lock(m_mutex);
-				if (m_position >= m_gate && !m_cv.wait_for(lock, std::chrono::seconds{2}, [this] { return m_ready; }))
-					return {Status::Error, 0};
-				const auto take = std::min(static_cast<std::size_t>(count), payload.size() - m_position);
+				if (m_position >= m_gate && !m_ready) {
+					if (!m_cv.wait_for(lock, std::chrono::seconds{2}, [this] { return m_ready; }))
+						return {Status::Error, 0};
+				}
+				// Do not cross the gate in one call while not released.
+				// Larger readahead/prefetch pulls must stop at the gate so a later
+				// read (or the next pull) observes the delay / TryAgain.
+				const auto limit = m_ready ? payload.size() : m_gate;
+				if (m_position >= limit)
+					return {m_ready ? Status::End : Status::TryAgain, 0};
+				const auto take = std::min({
+					static_cast<std::size_t>(count),
+					payload.size() - m_position,
+					limit - m_position
+				});
 				dest = FIFO{payload.substr(m_position, take)};
 				m_position += take;
 				return {m_position == payload.size() ? Status::End : Status::Ok, take};
