@@ -55,6 +55,14 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
   and leave `ThreadBudget` at zero. A positive `ThreadBudget` is an
   explicit per-item core ceiling, still not divided by height.
 
+### Fixed
+
+- A Full job may still FineTune a thread key (`lp`, `threads` and the other
+  encoder thread options). Medium, Low and an explicit `ThreadBudget` keep
+  rejecting that override. The blanket rejection was failing SVT-AV1 cancel
+  and the VP9 explicit-thread encode as soon as Full itself wrote a thread
+  count.
+
 [Unreleased]: https://github.com/StormByte-Suite/StormByte-Multimedia/compare/3.3.3...HEAD
 
 ## [3.3.3] - 2026-12-27

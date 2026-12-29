@@ -422,7 +422,11 @@ StormByte::Multimedia::Backend::Pipeline::OpenCodec(
 	std::map<std::string, std::string> fine;
 	for (const auto& [key, value] : fineSnapshot)
 		fine.emplace(std::string{key}, std::string{value});
-	if (threadCount > 0) {
+	// Full keeps an explicit pool, but a FineTune thread key is an intentional
+	// override (SVT lp, VP9 threads). Medium, Low and a host ThreadBudget do not.
+	const bool lockThreadFineTune = plan && (plan->ThreadBudget() != 0
+		|| plan->Resources() != StormByte::Multimedia::Pipeline::ResourceUsage::Full);
+	if (lockThreadFineTune && threadCount > 0) {
 		for (const auto& [key, value] : fine) {
 			(void)value;
 			if (IsResourceThreadKey(key)) {
@@ -501,7 +505,7 @@ StormByte::Multimedia::Backend::Pipeline::OpenCodec(
 			workers = Encoder::Vp9Workers(static_cast<unsigned>(std::max(params.Height(), 0)), workers);
 		opts.emplace("threads", std::to_string(workers));
 	}
-	else if (threadCount > 0 && FindOption(codec, "threads"))
+	else if (threadCount > 0 && FindOption(codec, "threads") && !fine.contains("threads"))
 		opts.insert_or_assign("threads", std::to_string(threadCount));
 
 	const bool pack = row && HasKey(row->tune_key);
@@ -510,9 +514,11 @@ StormByte::Multimedia::Backend::Pipeline::OpenCodec(
 			blob.emplace("wpp", "1");
 		if (threadCount > 0 && row && HasKey(row->tune_key)) {
 			if (FindOption(codec, row->tune_key)) {
-				blob.insert_or_assign("pools", std::to_string(threadCount));
-				blob.insert_or_assign("frame-threads", std::to_string(
-					X265FrameThreads(threadCount, static_cast<unsigned>(std::max(params.Height(), 0)))));
+				if (!fine.contains("pools"))
+					blob.insert_or_assign("pools", std::to_string(threadCount));
+				if (!fine.contains("frame-threads"))
+					blob.insert_or_assign("frame-threads", std::to_string(
+						X265FrameThreads(threadCount, static_cast<unsigned>(std::max(params.Height(), 0)))));
 			}
 		}
 		else if (!blob.contains("pools") && !blob.contains("numa-pools")
@@ -523,29 +529,29 @@ StormByte::Multimedia::Backend::Pipeline::OpenCodec(
 	}
 
 	if (threadCount > 0 && implementationName == "libx264"
-		&& row && HasKey(row->tune_key) && FindOption(codec, row->tune_key)) {
+		&& row && HasKey(row->tune_key) && FindOption(codec, row->tune_key)
+		&& !fine.contains("lookahead-threads")) {
 		blob.insert_or_assign("lookahead-threads", "1");
 	}
 
 	if (threadCount > 0 && implementationName == "libsvtav1"
-		&& row && HasKey(row->tune_key) && FindOption(codec, row->tune_key)) {
+		&& row && HasKey(row->tune_key) && FindOption(codec, row->tune_key)
+		&& !fine.contains("lp")) {
 		// SVT-AV1's "lp" is a level (0-6), not a logical-processor count.
-		// Map the stage target to the level SVT would select for a comparable
-		// processor count; this reduces its parallelism/buffering tier but is
-		// deliberately not represented as a hard thread limit. Full leaves
-		// the default auto level untouched.
+		// Map the budget to the level SVT would select for that many processors.
+		// A Full FineTune lp replaces it; Medium and Low reject that override.
 		blob.insert_or_assign("lp", std::to_string(Ceiling::SvtParallelismLevel(threadCount)));
 	}
 
 	if (threadCount > 0 && implementationName == "libkvazaar"
-		&& FindOption(codec, "kvazaar-params")) {
+		&& FindOption(codec, "kvazaar-params") && !fine.contains("kvazaar-params")) {
 		opts.insert_or_assign("kvazaar-params",
 			"threads=" + std::to_string(threadCount));
 	}
 
 	if (implementationName == "libaom-av1" || implementationName == "libvpx-vp9") {
 		if (threadCount > 0) {
-			if (FindOption(codec, "row-mt"))
+			if (FindOption(codec, "row-mt") && !fine.contains("row-mt"))
 				opts.insert_or_assign("row-mt", threadCount > 1 ? "1" : "0");
 		}
 		else if (!opts.contains("row-mt") && !fine.contains("row-mt"))
