@@ -560,6 +560,25 @@ void Transcoder::Resources(ResourceUsage usage) noexcept try {
 	Fail();
 }
 
+unsigned Transcoder::ThreadBudget() const noexcept {
+	return m_backend ? m_backend->ThreadBudget : 0;
+}
+
+void Transcoder::ThreadBudget(unsigned threads) noexcept try {
+	if (!m_backend)
+		return;
+	const auto current = m_backend->Status.load(StormByte::Safe::MemoryOrder::Acquire);
+	if (m_armed || current != Status::Stopped) {
+		Fail("thread budget must be configured before Run");
+		return;
+	}
+	m_backend->ThreadBudget = threads > 255 ? 255 : threads;
+} catch (const StormByte::Safe::AllocationError&) {
+	Fail();
+} catch (const std::bad_alloc&) {
+	Fail();
+}
+
 BufferingPolicy Transcoder::Buffering() const noexcept {
 	return m_backend ? m_backend->Buffering : BufferingPolicy{};
 }

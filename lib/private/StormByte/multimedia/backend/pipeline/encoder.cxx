@@ -55,6 +55,9 @@
 #include <StormByte/multimedia/ffmpeg/video_input.hxx>
 #include <StormByte/multimedia/backend/pipeline/packet.hxx>
 #include <StormByte/multimedia/pipeline/encoder.hxx>
+#include <StormByte/multimedia/pipeline/config/audio.hxx>
+#include <StormByte/multimedia/pipeline/config/subtitle.hxx>
+#include <StormByte/multimedia/pipeline/config/video.hxx>
 #include <StormByte/multimedia/pipeline/item.hxx>
 #include <StormByte/multimedia/pipeline/packet.hxx>
 #include <StormByte/multimedia/pipeline/side_data.hxx>
@@ -92,6 +95,55 @@ using StormByte::Multimedia::Pipeline::SideData;
 using StormByte::Multimedia::Pipeline::SideDataKind;
 
 namespace {
+	bool EncodesTrack(const StormByte::Multimedia::Pipeline::Track& track) noexcept {
+		const auto* cfg = track.Config();
+		if (!cfg)
+			return false;
+		namespace Config = StormByte::Multimedia::Pipeline::Config;
+		if (const auto* video = dynamic_cast<const Config::Video*>(cfg))
+			return video->Codec() != nullptr;
+		if (const auto* audio = dynamic_cast<const Config::Audio*>(cfg))
+			return audio->Codec() != nullptr;
+		if (const auto* sub = dynamic_cast<const Config::Subtitle*>(cfg))
+			return sub->Codec() != nullptr;
+		return false;
+	}
+
+	bool HardwareEncoder(std::string_view name, const Tables::Encoder::EncoderDef* row) noexcept {
+		if (row && row->features.Has(Feature::HardwareAcceleration))
+			return true;
+		const auto ends = [&](std::string_view suffix) noexcept {
+			return name.size() >= suffix.size() && name.substr(name.size() - suffix.size()) == suffix;
+		};
+		return ends("_nvenc") || ends("_qsv") || ends("_amf") || ends("_vaapi")
+			|| ends("_videotoolbox") || ends("_mediacodec") || ends("_mf")
+			|| ends("_d3d12va") || ends("_v4l2m2m") || ends("_vulkan");
+	}
+
+	// A host share replaces "Full means every core" for this job only.
+	// Hardware keeps one CPU thread; the device does the encode. Software
+	// video splits the share across encoded video tracks, then each family
+	// applies that number through its own option. Audio and subtitles take one.
+	unsigned ScheduledThreads(const StormByte::Multimedia::Pipeline::Plan* plan,
+		const Tables::Encoder::EncoderDef* row, bool video, unsigned height) noexcept {
+		if (!plan)
+			return 0;
+		const unsigned budget = plan->ThreadBudget();
+		if (!budget)
+			return Ceiling::StageThreads(*plan, Ceiling::MaxThreads());
+		const std::string_view name = row ? std::string_view{row->name} : std::string_view{};
+		if (!video || HardwareEncoder(name, row))
+			return 1;
+		unsigned videos = 0;
+		for (const auto& track : plan->Tracks())
+			if (track && track->Type() == Type::Video && EncodesTrack(*track))
+				++videos;
+		unsigned share = std::max(1u, budget / std::max(videos, 1u));
+		if (name == "libvpx-vp9")
+			share = Encoder::Vp9Workers(height, share);
+		return share;
+	}
+
 	std::optional<Property::Duration> TicksToPts(std::int64_t ticks, FFmpeg::AVRational timeBase) noexcept {
 		if (ticks == AV_NOPTS_VALUE || !timeBase.Valid())
 			return std::nullopt;
@@ -345,7 +397,9 @@ StormByte::Multimedia::Backend::Pipeline::OpenCodec(
 		timeBase = FFmpeg::AVRational{1, denominator};
 	}
 	const auto plan = owner.Plan();
-	const unsigned threadCount = plan ? Ceiling::StageThreads(*plan, Ceiling::MaxThreads()) : 0;
+	const bool video = owner.Destination().Type() == Type::Video;
+	const unsigned threadCount = ScheduledThreads(plan.get(), row, video,
+		static_cast<unsigned>(std::max(params.Height(), 0)));
 
 	if (owner.CRF() && (!row || !HasKey(row->crf_key))) {
 		owner.Fail("encoder implementation does not support CRF");

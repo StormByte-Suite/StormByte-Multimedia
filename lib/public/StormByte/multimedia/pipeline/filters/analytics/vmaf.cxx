@@ -391,6 +391,8 @@ unsigned VMAF::Threads() const noexcept {
 	unsigned requested = m_threads ? std::max<unsigned>(1u, *m_threads) : available;
 	const auto& plan = m_plan;
 	const auto usage = plan ? plan->Resources() : ResourceUsage::Full;
+	if (plan && plan->ThreadBudget())
+		requested = std::min(requested, plan->ThreadBudget());
 	if (usage == ResourceUsage::Full)
 		return requested;
 	std::size_t videos = 0;

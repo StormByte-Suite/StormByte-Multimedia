@@ -771,6 +771,25 @@ namespace StormByte {
 					void Resources(ResourceUsage usage) noexcept;
 
 					/**
+					 * @brief CPU share reserved for this job.
+					 * @return Threads, or zero when unset.
+					 */
+					unsigned ThreadBudget() const noexcept;
+
+					/**
+					 * @brief Limits this job to @p threads logical processors.
+					 * @param threads Share for the whole job. Zero keeps the profile default.
+					 *
+					 * Must be set before @ref Run. Software encoders receive their
+					 * family's own control (x264 and x265 thread count, x265 pools
+					 * with one frame thread, VP9 row workers, SVT-AV1 level,
+					 * Kvazaar threads). Hardware encoders keep a single CPU-side
+					 * thread and do the work on the device. Decode uses a few
+					 * threads of the same share. This is not a hard OS affinity.
+					 */
+					void ThreadBudget(unsigned threads) noexcept;
+
+					/**
 					 * @brief Queue capacity overrides used by the Plan built on Run.
 					 * @return Configured queue policy.
 					 */

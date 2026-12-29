@@ -388,7 +388,15 @@ StormByte::Multimedia::Backend::Pipeline::Demuxer::OpenDecoder(
 		return {};
 	}
 	const auto plan = decoder.Plan();
-	const unsigned threadCount = plan ? Ceiling::StageThreads(*plan, Ceiling::MaxThreads()) : 0;
+	unsigned threadCount = 0;
+	if (plan) {
+		// The encode owns the reserved cores. Decode of a small share stays
+		// at one thread; a job that reserved the machine may use a few.
+		if (const unsigned budget = plan->ThreadBudget())
+			threadCount = std::max(1u, std::min(4u, budget / 8));
+		else
+			threadCount = Ceiling::StageThreads(*plan, Ceiling::MaxThreads());
+	}
 	auto opened = FFmpeg::AVDecoder::Open(
 		const_cast<::AVCodec*>(codec), *params, *m_ctx->format, decoder.Index(),
 		static_cast<int>(threadCount), decoder.Acceleration());

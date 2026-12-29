@@ -584,6 +584,37 @@ namespace StormByte {
 					}
 
 					/**
+					 * @brief CPU share reserved for this job by the host scheduler.
+					 * @return Threads, or zero when the host did not reserve a share.
+					 *
+					 * Stored in reserved policy bits so the Plan layout stays stable.
+					 * Zero keeps the resource-profile default: Full may use every
+					 * logical processor. A positive value is the whole job, not one stage.
+					 */
+					inline unsigned ThreadBudget() const noexcept {
+						unsigned threads = 0;
+						for (unsigned bit = 0; bit < 8; ++bit)
+							if (m_policies.Has(static_cast<Policy>(1u << (16 + bit))))
+								threads |= 1u << bit;
+						return threads;
+					}
+
+					/**
+					 * @brief Records the host's per-job CPU share before stages bind.
+					 * @param threads Logical processors for this job. Zero clears the share.
+					 *        Values above 255 are clamped.
+					 */
+					inline void ThreadBudget(unsigned threads) noexcept {
+						const auto mask = static_cast<Policy>(0xFFu << 16);
+						m_policies.Remove(mask);
+						if (threads > 255)
+							threads = 255;
+						for (unsigned bit = 0; bit < 8; ++bit)
+							if (threads & (1u << bit))
+								m_policies.Add(static_cast<Policy>(1u << (16 + bit)));
+					}
+
+					/**
 					 * @brief Queue capacity policy shared with manually mounted pipelines.
 					 * @return The policy configured for this plan.
 					 */

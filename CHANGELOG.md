@@ -70,6 +70,15 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
   budget is not raised. Alchemist should leave the element limits on
   Automatic and pass its own per-queue `QueueBytes` plus the session
   `Budget`.
+- A host can reserve a per-job CPU share with `ThreadBudget`. Zero still
+  means the profile default, so Full alone may use every logical processor.
+  A positive share is applied per encoder family: x264 and x265 get that
+  many threads, x265 also sets `pools` and keeps one frame thread, VP9 is
+  capped by its row count, SVT-AV1 gets the matching parallelism level,
+  and Kvazaar gets `threads`. Hardware encoders (NVENC, QSV, VAAPI,
+  VideoToolbox, AMF and the other device backends) keep one CPU-side
+  thread. Decode uses one thread on a small share and at most four on a
+  large one. VMAF is capped by the same share.
 
 ### Fixed
 
