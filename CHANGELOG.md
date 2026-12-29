@@ -77,8 +77,9 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
   15 frame encoders, which is what actually keeps that pool busy: one
   frame's wavefront cannot occupy 32 cores, and FFmpeg copies `threads`
   into the frame-encoder count, so the pool and the frame count are not
-  the same number. Lookahead uses up to 8 of those threads so the frame
-  encoders are not waiting on a single analysis thread. A software video
+  the same number. Lookahead uses up to a quarter of that pool, and at
+  most 8 threads. A pool smaller than 8 keeps a single lookahead thread so
+  the rest can encode. A software video
   decoder keeps frame threading, capped at 8: the encoder pool is the
   heavy part, and more decoder contexts only contend with it. HEVC also
   returns ENOMEM above 16 on a 4K picture. From 1080p upward, libx265

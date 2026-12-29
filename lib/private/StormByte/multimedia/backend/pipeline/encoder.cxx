@@ -512,9 +512,15 @@ StormByte::Multimedia::Backend::Pipeline::OpenCodec(
 				// replace it. The pool is the budget; the frames fill it.
 				// Lookahead is the serial front of that pool. Leave it on one
 				// thread and the frame encoders sit idle on a 4K picture.
+				// Lookahead shares the pool. A 32-wide pool can spare 8 threads.
+				// A 4-thread share (one of eight small batch items) cannot:
+				// those threads have to encode.
+				unsigned lookahead = 1;
+				if (threadCount >= 8)
+					lookahead = std::min(frameThreads, std::max(threadCount / 4, 1u));
 				if (!fine.contains("lookahead-threads"))
 					blob.insert_or_assign("lookahead-threads",
-						std::to_string(std::min(frameThreads, 8u)));
+						std::to_string(std::min(lookahead, 8u)));
 				// A 360p wavefront has a handful of rows, so the batch fills
 				// the machine by running several items. A 1080p or 4K frame
 				// does not: B-frame dependencies leave the pool idle. pme and

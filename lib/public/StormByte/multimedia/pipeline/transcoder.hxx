@@ -752,7 +752,8 @@ namespace StormByte {
 					 *        percent, truncated, at least one. Picture height
 					 *        does not reduce that count. libx265 receives it as its
 					 *        worker pool, up to 15 frame encoders and up to 8
-					 *        lookahead threads. From 1080p up it also enables
+					 *        lookahead threads, or one when the pool has fewer
+					 *        than eight. From 1080p up it also enables
 					 *        parallel motion estimation and mode analysis.
 					 *        Software video decoders use frame threads capped
 					 *        at 8.
