@@ -398,20 +398,30 @@ StormByte::Multimedia::Backend::Pipeline::Demuxer::OpenDecoder(
 			|| ends("_mediacodec") || ends("_videotoolbox") || ends("_d3d11va")
 			|| ends("_dxva2") || ends("_vulkan") || ends("_amf");
 	};
-	const bool threaded = (codec->capabilities & (AV_CODEC_CAP_FRAME_THREADS | AV_CODEC_CAP_SLICE_THREADS)) != 0;
-	// Frame threading wins when both kinds are requested. FFmpeg keeps one
-	// decoder context per thread, and HEVC returns ENOMEM above 16 on a 4K
-	// picture even when the machine has RAM left. 16 is its own hard cap.
-	constexpr unsigned kDecoderThreads = 16;
+	const bool frameThreads = (codec->capabilities & AV_CODEC_CAP_FRAME_THREADS) != 0;
+	const bool sliceThreads = (codec->capabilities & AV_CODEC_CAP_SLICE_THREADS) != 0;
+	// Frame threading keeps one decoder context per thread. HEVC returns
+	// ENOMEM above 16 on a 4K picture, and those threads stall on references
+	// so a single 4K frame never fills the machine. Slice threading (WPP)
+	// shares one context and scales across the rows, so it takes the budget.
+	// H.264 slice threading is unreliable above 16. Frame-only codecs stay
+	// on frame threads, capped at 16.
+	constexpr unsigned kFrameThreads = 16;
 	const auto plan = decoder.Plan();
+	const unsigned budget = plan ? Ceiling::CpuBudget(*plan) : Ceiling::MaxThreads();
 	unsigned threadCount = 1;
-	if (video && threaded && !hardwareName(decoderName)) {
-		const unsigned budget = plan ? Ceiling::CpuBudget(*plan) : Ceiling::MaxThreads();
-		threadCount = std::min(budget, kDecoderThreads);
+	int threadType = FF_THREAD_FRAME;
+	if (video && !hardwareName(decoderName) && sliceThreads
+		&& codec->id != AV_CODEC_ID_H264) {
+		threadType = FF_THREAD_SLICE;
+		threadCount = std::max(budget, 1u);
+	} else if (video && !hardwareName(decoderName) && (sliceThreads || frameThreads)) {
+		threadType = sliceThreads ? FF_THREAD_SLICE : FF_THREAD_FRAME;
+		threadCount = std::min(budget, kFrameThreads);
 	}
 	auto opened = FFmpeg::AVDecoder::Open(
 		const_cast<::AVCodec*>(codec), *params, *m_ctx->format, decoder.Index(),
-		static_cast<int>(threadCount), decoder.Acceleration());
+		static_cast<int>(threadCount), decoder.Acceleration(), threadType);
 	if (!opened.has_value()) {
 		decoder.Fail(opened.error()->what());
 		return {};

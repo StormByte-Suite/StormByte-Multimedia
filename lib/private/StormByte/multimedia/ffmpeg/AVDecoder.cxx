@@ -74,7 +74,7 @@ FFmpeg::AVDecoder::~AVDecoder() noexcept {
 }
 
 FFmpeg::ExpectedAVDecoder FFmpeg::AVDecoder::OpenRaw(AVCodec* codec, const AVCodecParameters& params,
-	int stream_index, int thread_count, DecodeAcceleration acceleration) {
+	int stream_index, int thread_count, DecodeAcceleration acceleration, int thread_type) {
 	if (!codec || !params.Get())
 		return Unexpected<DecoderError>("cannot open decoder: codec or codec parameters are missing");
 
@@ -85,7 +85,7 @@ FFmpeg::ExpectedAVDecoder FFmpeg::AVDecoder::OpenRaw(AVCodec* codec, const AVCod
 			return nullptr;
 		}
 		context->thread_count = thread_count;
-		context->thread_type = FF_THREAD_FRAME | FF_THREAD_SLICE;
+		context->thread_type = thread_type;
 		if (Backend::FFmpeg::AVPool::Attach(*context) < 0) {
 			Backend::FFmpeg::AVPool::Release(context);
 			return nullptr;
@@ -130,18 +130,21 @@ FFmpeg::ExpectedAVDecoder FFmpeg::AVDecoder::OpenRaw(AVCodec* codec, const AVCod
 }
 
 FFmpeg::ExpectedAVDecoder FFmpeg::AVDecoder::Open(AVCodec* codec, const AVCodecParameters& params,
-	const AVFormatContext&, int stream_index, int thread_count, DecodeAcceleration acceleration) {
-	return OpenRaw(codec, params, stream_index, thread_count, acceleration);
+	const AVFormatContext&, int stream_index, int thread_count, DecodeAcceleration acceleration,
+	int thread_type) {
+	return OpenRaw(codec, params, stream_index, thread_count, acceleration, thread_type);
 }
 
 FFmpeg::ExpectedAVDecoder FFmpeg::AVDecoder::Open(AVCodec* codec, const AVCodecParameters& params,
 	const AVFormatContext& fmt, int stream_index, int thread_count) {
-	return Open(codec, params, fmt, stream_index, thread_count, DecodeAcceleration::Software);
+	return Open(codec, params, fmt, stream_index, thread_count, DecodeAcceleration::Software,
+		FF_THREAD_FRAME | FF_THREAD_SLICE);
 }
 
 FFmpeg::ExpectedAVDecoder FFmpeg::AVDecoder::Open(AVCodec* codec, const AVCodecParameters& params,
 	int stream_index, int thread_count, DecodeAcceleration acceleration) {
-	return OpenRaw(codec, params, stream_index, thread_count, acceleration);
+	return OpenRaw(codec, params, stream_index, thread_count, acceleration,
+		FF_THREAD_FRAME | FF_THREAD_SLICE);
 }
 
 FFmpeg::ExpectedAVDecoder FFmpeg::AVDecoder::Open(AVCodec* codec, const AVCodecParameters& params,

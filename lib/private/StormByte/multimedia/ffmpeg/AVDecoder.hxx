@@ -115,7 +115,7 @@ namespace StormByte::Multimedia::FFmpeg {
 
 			static ExpectedAVDecoder Open(AVCodec* codec, const AVCodecParameters& params,
 				const AVFormatContext& fmt, int stream_index, int thread_count,
-				DecodeAcceleration acceleration);
+				DecodeAcceleration acceleration, int thread_type);
 
 			/**
 			 * @brief Opens a decoder from codec and parameters. No BSF.
@@ -227,7 +227,8 @@ namespace StormByte::Multimedia::FFmpeg {
 			 * @return Decoder or DecoderError. BSF is empty.
 			 */
 			static ExpectedAVDecoder OpenRaw(AVCodec* codec, const AVCodecParameters& params,
-				int stream_index, int thread_count, DecodeAcceleration acceleration);
+				int stream_index, int thread_count, DecodeAcceleration acceleration,
+				int thread_type);
 
 			/**
 			 * @brief Frees the codec context.
