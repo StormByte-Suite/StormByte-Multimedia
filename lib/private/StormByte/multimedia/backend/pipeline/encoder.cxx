@@ -50,6 +50,7 @@
 
 #include <StormByte/multimedia/ffmpeg/AVCodecParameters.hxx>
 #include <StormByte/multimedia/ffmpeg/convert.hxx>
+#include <StormByte/multimedia/backend/pipeline/activity.hxx>
 #include <StormByte/multimedia/backend/pipeline/ceiling.hxx>
 #include <StormByte/multimedia/backend/pipeline/encoder.hxx>
 #include <StormByte/multimedia/ffmpeg/video_input.hxx>
@@ -676,6 +677,7 @@ StormByte::Multimedia::Backend::Pipeline::OpenCodec(
 	StormByte::Safe::Map<StormByte::Safe::String, StormByte::Safe::String> options;
 	for (const auto& [key, value] : opts)
 		options.emplace(StormByte::Safe::String{key}, StormByte::Safe::String{value});
+	NoteProcessingWeight(std::max(threadCount, 1u));
 	auto opened = StormByte::Multimedia::FFmpeg::AVEncoder::Open(
 		row->name, params, owner.Index(), options, timeBase, firstFrame,
 		static_cast<int>(openThreads), frameRate);

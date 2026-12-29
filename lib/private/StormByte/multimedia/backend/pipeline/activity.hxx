@@ -133,4 +133,13 @@ namespace StormByte::Multimedia::Backend::Pipeline {
 			WorkerActivity* m_worker; ///< Borrowed only for the instrumented scope.
 			ActivityState m_previous; ///< Suspended category.
 	};
+
+	/**
+	 * @brief Attribute Processing on the current worker to @p cores, when a worker is bound.
+	 * @param cores Thread count actually opened. Zero is stored as one.
+	 */
+	inline void NoteProcessingWeight(std::uint32_t cores) noexcept {
+		if (CurrentActivity)
+			CurrentActivity->ProcessingWeight(cores);
+	}
 }

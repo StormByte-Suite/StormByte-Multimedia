@@ -55,6 +55,7 @@
 #include <StormByte/multimedia/ffmpeg/AVStream.hxx>
 #include <StormByte/multimedia/ffmpeg/property.hxx>
 #include <StormByte/multimedia/backend/file_avio.hxx>
+#include <StormByte/multimedia/backend/pipeline/activity.hxx>
 #include <StormByte/multimedia/backend/pipeline/ceiling.hxx>
 #include <StormByte/multimedia/backend/pipeline/detail/decoder/audio.hxx>
 #include <StormByte/multimedia/backend/pipeline/detail/decoder/subtitle.hxx>
@@ -411,6 +412,7 @@ StormByte::Multimedia::Backend::Pipeline::Demuxer::OpenDecoder(
 	int threadType = FF_THREAD_FRAME | FF_THREAD_SLICE;
 	if (video && !hardwareName(decoderName) && (frameThreads || sliceThreads))
 		threadCount = std::min(std::max(budget, 1u), kFrameThreads);
+	NoteProcessingWeight(threadCount);
 	auto opened = FFmpeg::AVDecoder::Open(
 		const_cast<::AVCodec*>(codec), *params, *m_ctx->format, decoder.Index(),
 		static_cast<int>(threadCount), decoder.Acceleration(), threadType);

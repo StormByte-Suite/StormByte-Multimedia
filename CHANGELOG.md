@@ -45,6 +45,7 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
 
 ### Changed
 
+- An encoder or decoder records how many threads it actually opened as the worker's processing weight. The clock stays wall time: a wait is still one thread, and the pool inside libx265 is no longer invisible when a caller scales processing by that weight.
 - Local file readers cap the cache at the smaller of 256 MiB or one
   sixty-fourth of available RAM, with a 1 MiB floor. The configured
   `ReadAhead` is a 1 MiB floor. The live window grows toward that cap only

@@ -144,6 +144,11 @@ void WorkerActivity::Finish(bool failed) noexcept {
 	m_value.State = failed ? ActivityState::Failed : ActivityState::Finished;
 }
 
+void WorkerActivity::ProcessingWeight(std::uint32_t cores) noexcept {
+	StormByte::Safe::UniqueLock lock(m_mutex);
+	m_value.ProcessingWeight = cores == 0 ? 1u : cores;
+}
+
 WorkerActivitySnapshot WorkerActivity::Snapshot() const noexcept {
 	StormByte::Safe::UniqueLock lock(m_mutex);
 	auto value = m_value;

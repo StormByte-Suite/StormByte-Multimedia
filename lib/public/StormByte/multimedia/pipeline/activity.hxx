@@ -124,6 +124,7 @@ namespace StormByte {
 				std::chrono::nanoseconds WaitingOutput{}; ///< Local downstream waits.
 				std::chrono::nanoseconds WaitingBudget{}; ///< Aggregate budget waits.
 				std::chrono::nanoseconds Paused{}; ///< Cooperative pause waits.
+				std::uint32_t ProcessingWeight = 1; ///< Cores represented by Processing. Waits stay one thread.
 
 				/**
 				 * @brief Observed lifetime of this execution, frozen on termination.
@@ -215,6 +216,15 @@ namespace StormByte {
 					 * @param failed Whether execution ended with a stage failure.
 					 */
 					void Finish(bool failed = false) noexcept;
+
+					/**
+					 * @brief Record how many cores this worker's Processing time stands for.
+					 * @param cores Encoder pool or decoder thread count. Zero is stored as one.
+					 *
+					 * Does not scale the clock. A wait is still one thread of wall time.
+					 * Call it after Start; a new generation resets the weight to one.
+					 */
+					void ProcessingWeight(std::uint32_t cores) noexcept;
 
 					/**
 					 * @brief Copy state, totals and reference tick under the same short lock.
