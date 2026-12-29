@@ -79,6 +79,10 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
   VideoToolbox, AMF and the other device backends) keep one CPU-side
   thread. Decode uses one thread on a small share and at most four on a
   large one. VMAF is capped by the same share.
+- x265 keeps the reserved share as its worker pool and picks frame threads
+  from that pool size instead of forcing one frame. One frame cannot fill a
+  pool on a small picture, so eight SD encodes left the machine near half
+  idle. A 4-thread share now uses two frames; a 31-thread 4K share uses six.
 
 ### Fixed
 

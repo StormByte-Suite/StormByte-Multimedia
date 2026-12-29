@@ -95,6 +95,22 @@ using StormByte::Multimedia::Pipeline::SideData;
 using StormByte::Multimedia::Pipeline::SideDataKind;
 
 namespace {
+	// x265's own pool-size table. These are frame encoders, not extra pools:
+	// a pool of 4 with one frame thread leaves the workers idle on a small
+	// frame, which is why eight SD jobs sat near 40% CPU. The pool size stays
+	// the budget; the frame count only gives that pool enough rows to chew.
+	unsigned X265FrameThreads(unsigned pool, unsigned height) noexcept {
+		if (pool >= 24)
+			return height > 2000 ? 6u : 5u;
+		if (pool >= 16)
+			return 4;
+		if (pool >= 8)
+			return 3;
+		if (pool >= 4)
+			return 2;
+		return 1;
+	}
+
 	bool EncodesTrack(const StormByte::Multimedia::Pipeline::Track& track) noexcept {
 		const auto* cfg = track.Config();
 		if (!cfg)
@@ -519,9 +535,8 @@ StormByte::Multimedia::Backend::Pipeline::OpenCodec(
 		if (threadCount > 0 && row && HasKey(row->tune_key)) {
 			if (FindOption(codec, row->tune_key)) {
 				blob.insert_or_assign("pools", std::to_string(threadCount));
-				// Keep frame-level parallelism at one so each frame shares the
-				// bounded x265 worker pool instead of multiplying it.
-				blob.insert_or_assign("frame-threads", "1");
+				blob.insert_or_assign("frame-threads", std::to_string(
+					X265FrameThreads(threadCount, static_cast<unsigned>(std::max(params.Height(), 0)))));
 			}
 		}
 		else if (!blob.contains("pools") && !blob.contains("numa-pools")
