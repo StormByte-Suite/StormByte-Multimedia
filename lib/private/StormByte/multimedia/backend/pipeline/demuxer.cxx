@@ -399,12 +399,16 @@ StormByte::Multimedia::Backend::Pipeline::Demuxer::OpenDecoder(
 			|| ends("_dxva2") || ends("_vulkan") || ends("_amf");
 	};
 	const bool threaded = (codec->capabilities & (AV_CODEC_CAP_FRAME_THREADS | AV_CODEC_CAP_SLICE_THREADS)) != 0;
-	// FFmpeg warns above 16 and would stop there if left on automatic.
-	// The profile ignores that and writes the full per-item budget.
+	// Frame threading wins when both kinds are requested. FFmpeg keeps one
+	// decoder context per thread, and HEVC returns ENOMEM above 16 on a 4K
+	// picture even when the machine has RAM left. 16 is its own hard cap.
+	constexpr unsigned kDecoderThreads = 16;
 	const auto plan = decoder.Plan();
 	unsigned threadCount = 1;
-	if (video && threaded && !hardwareName(decoderName))
-		threadCount = plan ? Ceiling::CpuBudget(*plan) : Ceiling::MaxThreads();
+	if (video && threaded && !hardwareName(decoderName)) {
+		const unsigned budget = plan ? Ceiling::CpuBudget(*plan) : Ceiling::MaxThreads();
+		threadCount = std::min(budget, kDecoderThreads);
+	}
 	auto opened = FFmpeg::AVDecoder::Open(
 		const_cast<::AVCodec*>(codec), *params, *m_ctx->format, decoder.Index(),
 		static_cast<int>(threadCount), decoder.Acceleration());
