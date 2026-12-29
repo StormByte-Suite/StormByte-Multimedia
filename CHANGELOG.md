@@ -81,8 +81,12 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
   encoders are not waiting on a single analysis thread. A software video
   decoder keeps frame threading, capped at 8: the encoder pool is the
   heavy part, and more decoder contexts only contend with it. HEVC also
-  returns ENOMEM above 16 on a 4K picture. Picture
-  height does not reduce the encoder pool. Hardware, audio,
+  returns ENOMEM above 16 on a 4K picture. From 1080p upward, libx265
+  also enables parallel motion estimation and mode analysis so a single
+  movie can use the pool a wavefront leaves idle. Below 1080p those two
+  stay off: a small frame has nothing for them to split, and a batch fills
+  the machine by running several items. Picture height does not reduce the
+  encoder pool. Hardware, audio,
   subtitles and codecs without a threaded implementation stay at one CPU
   thread. x265 keeps the budget as its pool and uses at most 15 frame
   encoders. x264 lookahead threads stay automatic. VP9 stays capped by its

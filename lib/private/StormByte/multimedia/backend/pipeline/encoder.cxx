@@ -515,6 +515,17 @@ StormByte::Multimedia::Backend::Pipeline::OpenCodec(
 				if (!fine.contains("lookahead-threads"))
 					blob.insert_or_assign("lookahead-threads",
 						std::to_string(std::min(frameThreads, 8u)));
+				// A 360p wavefront has a handful of rows, so the batch fills
+				// the machine by running several items. A 1080p or 4K frame
+				// does not: B-frame dependencies leave the pool idle. pme and
+				// pmode put that idle pool to work inside the frame. They stay
+				// off below 1080p so the small-item case is unchanged.
+				const int height = params.Height();
+				if (height >= 1080 && threadCount >= 8
+					&& !fine.contains("pme") && !fine.contains("pmode")) {
+					blob.insert_or_assign("pme", "1");
+					blob.insert_or_assign("pmode", "1");
+				}
 			}
 		}
 		else if (!blob.contains("pools") && !blob.contains("numa-pools")
