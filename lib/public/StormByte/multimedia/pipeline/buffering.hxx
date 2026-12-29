@@ -92,9 +92,13 @@ namespace StormByte::Multimedia::Pipeline {
 	 * @class BufferingPolicy
 	 * @brief Queue element-cap overrides shared by Plans and Transcoders.
 	 *
-	 * Automatic preserves the selected @ref ResourceUsage profile. Unlimited
-	 * disables that element cap. QueueBytes is an optional local byte limit;
-	 * Budget supplies aggregate reservations shared between queues and jobs.
+	 * Automatic follows the selected @ref ResourceUsage profile until a byte
+	 * allowance is supplied. `QueueBytes`, or a limited @ref Budget when
+	 * `QueueBytes` is unset, then sizes those automatic caps: video frames
+	 * from the real frame weight (at most 240) and packets from a 16 KiB
+	 * estimate (at most 32). Unlimited disables that element cap. Explicit
+	 * bounds still win. QueueBytes is also the local byte limit; Budget
+	 * supplies aggregate reservations shared between queues and jobs.
 	 */
 	class STORMBYTE_MULTIMEDIA_PUBLIC BufferingPolicy {
 		public:

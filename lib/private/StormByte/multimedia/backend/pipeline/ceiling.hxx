@@ -205,10 +205,51 @@ namespace StormByte::Multimedia::Backend::Pipeline {
 				std::size_t fullFrames) noexcept;
 
 			/**
+			 * @brief Scale an automatic item ceiling to a byte allowance.
+			 * @param profile Profile ceiling used when no allowance is supplied.
+			 * @param allowance Per-queue logical bytes. Zero keeps @p profile.
+			 * @param itemBytes Estimated weight of one item. Zero keeps @p profile.
+			 * @param cap Maximum items once the allowance can hold the profile.
+			 * @return Profile when unbudgeted; otherwise the items that fit, at least two and at most @p cap.
+			 *
+			 * A tight allowance may shrink below the profile. A generous one grows
+			 * only up to @p cap, so cheap items cannot occupy the whole budget as
+			 * a huge element count.
+			 */
+			static std::size_t BudgetedItems(std::size_t profile, std::size_t allowance,
+				std::size_t itemBytes, std::size_t cap) noexcept;
+
+			/**
+			 * @brief Bytes that govern automatic queue depth for this plan.
+			 * @param plan Job intention.
+			 * @return `QueueBytes` when set; otherwise the limited shared budget
+			 * divided across this plan's audio and video lanes. Zero when neither is set.
+			 *
+			 * Three queues are assumed per lane (demux or decode, filters, encode or mux).
+			 * Alchemist should pass its per-queue allowance as `QueueBytes` and the
+			 * session total as `Budget`. Explicit element limits still win afterwards.
+			 */
+			static std::size_t Allowance(const Multimedia::Pipeline::Plan& plan) noexcept;
+
+			/**
+			 * @brief Raise a per-queue byte cap so one source frame can be admitted.
+			 * @param plan Job intention. Geometry comes from its snapshot.
+			 * @param policy Requested policy. Not modified.
+			 * @return A copy whose `QueueBytes`, when set, is at least one video frame.
+			 *
+			 * The shared budget is not increased. An item heavier than that budget
+			 * still cannot be admitted.
+			 */
+			static Multimedia::Pipeline::BufferingPolicy AdmitOneItem(
+				const Multimedia::Pipeline::Plan& plan,
+				Multimedia::Pipeline::BufferingPolicy policy) noexcept;
+
+			/**
 			 * @brief Resolve video queue capacity against the job's source geometry and RAM.
 			 * @param plan Job intention.
 			 * @param fullFrames Full-policy item ceiling.
 			 * @return Full capacity or memory- and policy-clamped reduced capacity; at least two.
+			 * A supplied allowance replaces that profile with the frames that fit, at most 240.
 			 */
 			static std::size_t VideoFrames(const Multimedia::Pipeline::Plan& plan,
 				std::size_t fullFrames = 27) noexcept;

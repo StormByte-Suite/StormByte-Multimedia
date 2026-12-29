@@ -156,12 +156,20 @@ int main(int argc, char** argv) {
 
 ### Queue buffering policy
 
-`ResourceUsage` continues to select the CPU profile and automatic queue caps.
-Use `BufferingPolicy` to override those element caps independently, including
-while keeping `ResourceUsage::Full`. `QueueLimit::Automatic()` follows the
-selected profile, `QueueLimit::Bounded(n)` requests a strict item limit, and
+`ResourceUsage` continues to select the CPU profile and the automatic queue
+caps used when no byte allowance is set. `QueueLimit::Automatic()` follows
+that profile, then grows or shrinks it to a supplied allowance:
+`QueueBytes` when set, otherwise a limited `Budget` shared across the plan's
+audio and video lanes (three queues per lane). Video depth is that allowance
+divided by the real frame weight (2 bytes per pixel) and clamped to [2, 240].
+Packet, audio and demux depths assume 16 KiB per item and clamp to [2, 32],
+so a large budget cannot park tens of seconds of audio ahead of the encode.
+`QueueLimit::Bounded(n)` remains a strict item limit and
 `QueueLimit::Unlimited()` disables that item limit. A video-frame cap must be
 at least two; audio-frame, packet and demux-pending caps must be at least one.
+A `QueueBytes` smaller than one source frame is raised to that frame when the
+queue is installed, so one frame is admitted; the shared budget is not raised
+and still rejects an item heavier than the session.
 
 ```cpp
 #include <StormByte/multimedia/pipeline/buffering.hxx>

@@ -56,7 +56,12 @@
 #include <StormByte/multimedia/type.hxx>
 #include <StormByte/system/host.hxx>
 
+#include <StormByte/multimedia/pipeline/buffering.hxx>
+#include <StormByte/byte_size.hxx>
+
 #include <algorithm>
+#include <cstdint>
+#include <limits>
 
 using StormByte::Multimedia::Type;
 using StormByte::Multimedia::Pipeline::Producer;
@@ -97,6 +102,38 @@ namespace {
 	std::size_t RemuxPackets() noexcept {
 		return CheapPackets();
 	}
+
+	// One compressed packet or decoded audio block. Small enough that a few
+	// dozen items stay inside a second, large enough that a byte allowance
+	// is not turned into hundreds of thousands of slots.
+	constexpr std::size_t PacketBytes = 16 * 1024;
+	constexpr std::size_t PacketCap = 32;
+	// About ten seconds at 24 fps, four seconds at 60. Lookahead fits;
+	// a 2 GiB allowance cannot queue minutes of decoded frames.
+	constexpr std::size_t VideoCap = 240;
+
+	std::size_t VideoFrameBytes(const StormByte::Multimedia::Pipeline::Plan& plan) noexcept {
+		std::uint64_t bytes = 0;
+		for (const auto& stream : plan.Snapshot().Streams()) {
+			const auto video = stream.Video();
+			if (!video)
+				continue;
+			const auto& resolution = video->Resolution();
+			const auto width = static_cast<std::uint64_t>(resolution.Width());
+			const auto height = static_cast<std::uint64_t>(resolution.Height());
+			if (width == 0 || height == 0 || width > std::numeric_limits<std::uint64_t>::max() / height)
+				continue;
+			const auto pixels = width * height;
+			// Two bytes per pixel covers yuv420 (1.5) and 10-bit planar (~2).
+			// Heavier formats still cannot pass the shared budget: admission
+			// charges the real frame weight.
+			if (pixels > std::numeric_limits<std::uint64_t>::max() / 2)
+				continue;
+			bytes = std::max(bytes, pixels * 2);
+		}
+		return static_cast<std::size_t>(std::min<std::uint64_t>(bytes,
+			std::numeric_limits<std::size_t>::max()));
+	}
 }
 
 namespace StormByte::Multimedia::Backend::Pipeline {
@@ -118,9 +155,65 @@ namespace StormByte::Multimedia::Backend::Pipeline {
 		return std::max<std::size_t>(2, std::min(ResourceFrames(usage, fullFrames), capacity));
 	}
 
+	std::size_t Ceiling::BudgetedItems(std::size_t profile, std::size_t allowance,
+		std::size_t itemBytes, std::size_t cap) noexcept {
+		if (allowance == 0 || itemBytes == 0)
+			return profile;
+		const auto fit = allowance / itemBytes;
+		if (fit >= profile)
+			return std::min(std::max<std::size_t>(cap, 2), std::max(fit, std::size_t{2}));
+		return std::max(fit, std::size_t{2});
+	}
+
+	std::size_t Ceiling::Allowance(const Multimedia::Pipeline::Plan& plan) noexcept {
+		const auto& policy = plan.Buffering();
+		if (const auto& perQueue = policy.QueueBytes(); perQueue.has_value()) {
+			const std::size_t bytes = static_cast<std::size_t>(perQueue.value());
+			if (bytes > 0)
+				return bytes;
+		}
+		const auto snapshot = policy.Budget().Snapshot();
+		if (!snapshot.Limited)
+			return 0;
+		const std::size_t limit = static_cast<std::size_t>(snapshot.Limit);
+		if (limit == 0)
+			return 0;
+		std::size_t lanes = 0;
+		for (const auto& track : plan.Tracks())
+			if (track && (track->Type() == Type::Video || track->Type() == Type::Audio))
+				++lanes;
+		const auto queues = std::max<std::size_t>(lanes, 1) * 3;
+		return std::max<std::size_t>(limit / queues, 1);
+	}
+
+	StormByte::Multimedia::Pipeline::BufferingPolicy Ceiling::AdmitOneItem(
+		const Multimedia::Pipeline::Plan& plan,
+		StormByte::Multimedia::Pipeline::BufferingPolicy policy) noexcept {
+		const auto frame = VideoFrameBytes(plan);
+		if (frame == 0)
+			return policy;
+		const auto& limit = policy.QueueBytes();
+		if (!limit.has_value())
+			return policy;
+		const StormByte::ByteSize floor{frame};
+		if (limit.value() >= floor)
+			return policy;
+		policy.QueueBytes(floor);
+		return policy;
+	}
+
 	std::size_t Ceiling::VideoFrames(const Multimedia::Pipeline::Plan& plan,
 		std::size_t fullFrames) noexcept {
-		if (plan.Resources() == Multimedia::Pipeline::ResourceUsage::Full)
+		using Usage = Multimedia::Pipeline::ResourceUsage;
+		if (const auto allowance = Allowance(plan)) {
+			const auto profile = plan.Resources() == Usage::Full
+				? std::max<std::size_t>(2, fullFrames)
+				: ResourceFrames(plan.Resources(), fullFrames);
+			if (const auto weight = VideoFrameBytes(plan))
+				return BudgetedItems(profile, allowance, weight, VideoCap);
+			return profile;
+		}
+		if (plan.Resources() == Usage::Full)
 			return std::max<std::size_t>(2, fullFrames);
 		std::size_t lanes = 0;
 		std::size_t frameBytes = 64ull * 1024ull * 1024ull;
@@ -251,8 +344,12 @@ namespace StormByte::Multimedia::Backend::Pipeline {
 		const bool video = track.Type() == Type::Video;
 		const bool audio = track.Type() == Type::Audio;
 		const auto& buffering = plan->Buffering();
-		const std::size_t cheap = ResourceFrames(plan->Resources(), CheapPackets());
-		const std::size_t remux = ResourceFrames(plan->Resources(), RemuxPackets());
+		const auto allowance = Allowance(*plan);
+		const auto scale = [&](std::size_t profile) noexcept {
+			return BudgetedItems(profile, allowance, PacketBytes, PacketCap);
+		};
+		const std::size_t cheap = scale(ResourceFrames(plan->Resources(), CheapPackets()));
+		const std::size_t remux = scale(ResourceFrames(plan->Resources(), RemuxPackets()));
 		const std::size_t packets = buffering.Packets().Resolve(remux);
 		const std::size_t videoFrames = buffering.VideoFrames().Resolve(VideoFrames(*plan));
 		const std::size_t audioFrames = buffering.AudioFrames().Resolve(cheap);

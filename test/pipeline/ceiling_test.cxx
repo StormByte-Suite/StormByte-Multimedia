@@ -2,7 +2,9 @@
 
 #include <StormByte/multimedia/backend/pipeline/ceiling.hxx>
 #include <StormByte/multimedia/pipeline/config/video.hxx>
-#include <StormByte/multimedia/pipeline/plan.hxx>
+#include <StormByte/buffer/byte_budget.hxx>
+#include <StormByte/byte_size.hxx>
+#include <StormByte/multimedia/pipeline/buffering.hxx>
 #include <StormByte/multimedia/pipeline/track.hxx>
 #include <StormByte/multimedia/registry.hxx>
 
@@ -211,6 +213,63 @@ namespace {
 		TEST_REQUIRE(plan->Buffering().VideoFrames().GetMode() == QueueLimit::Mode::Unlimited);
 		return 0;
 	}
+
+	int test_budget_scales_automatic_queues_both_ways() {
+		constexpr std::size_t mib = 1024ull * 1024ull;
+		TEST_REQUIRE(Ceiling::BudgetedItems(27, 0, 512 * 1024, 240) == 27);
+		TEST_REQUIRE(Ceiling::BudgetedItems(27, 64 * mib, 512 * 1024, 240) == 128);
+		TEST_REQUIRE(Ceiling::BudgetedItems(27, 64 * mib, 16 * mib, 240) == 4);
+		TEST_REQUIRE(Ceiling::BudgetedItems(27, 1024, 16 * mib, 240) == 2);
+		TEST_REQUIRE(Ceiling::BudgetedItems(8, 64 * mib, 16 * 1024, 32) == 32);
+		TEST_REQUIRE(Ceiling::BudgetedItems(8, 32 * 1024, 16 * 1024, 32) == 2);
+		TEST_REQUIRE(Ceiling::BudgetedItems(8, 0, 16 * 1024, 32) == 8);
+
+		auto plan = StormByte::Safe::MakeShared<Plan>(
+			TestLocation(FixturePath("video/anime_like.mkv")),
+			TestLocation(OutputPath("pipeline/budget-ceiling-unused.mkv")), 2000000000LL);
+		plan->add(Track{0, StormByte::Multimedia::Type::Video});
+		plan->add(Track{1, StormByte::Multimedia::Type::Audio});
+		const auto profile = Ceiling::VideoFrames(*plan);
+		TEST_REQUIRE(profile == 27);
+		TEST_REQUIRE(Ceiling::Allowance(*plan) == 0);
+
+		BufferingPolicy wide;
+		wide.QueueBytes(StormByte::ByteSize{64 * mib});
+		wide.Budget(StormByte::Buffer::ByteBudget{StormByte::ByteSize{256 * mib}});
+		TEST_REQUIRE(plan->Buffering(wide));
+		TEST_REQUIRE(Ceiling::Allowance(*plan) == 64 * mib);
+		const auto wideFrames = Ceiling::VideoFrames(*plan);
+		const Ceiling wideDemux{plan, Producer::Demuxer, plan->Tracks()[0]};
+		TEST_REQUIRE(wideFrames >= 2 && wideFrames <= 240);
+		TEST_REQUIRE(wideDemux.Packets() == 32);
+		TEST_REQUIRE(wideDemux.Park() == 32);
+
+		BufferingPolicy tight;
+		tight.QueueBytes(StormByte::ByteSize{1});
+		TEST_REQUIRE(plan->Buffering(tight));
+		const auto tightFrames = Ceiling::VideoFrames(*plan);
+		const Ceiling tightDemux{plan, Producer::Demuxer, plan->Tracks()[0]};
+		TEST_REQUIRE(tightDemux.Packets() == 2);
+		TEST_REQUIRE(tightDemux.Park() == 2);
+		if (tightFrames != profile)
+			TEST_REQUIRE(tightFrames == 2);
+		const auto fitted = Ceiling::AdmitOneItem(*plan, tight);
+		TEST_REQUIRE(fitted.QueueBytes().has_value());
+		if (tightFrames != profile)
+			TEST_REQUIRE(static_cast<std::size_t>(fitted.QueueBytes().value()) > 1);
+		else
+			TEST_REQUIRE(static_cast<std::size_t>(fitted.QueueBytes().value()) == 1);
+
+		wide.VideoFrames(QueueLimit::Bounded(6));
+		wide.Packets(QueueLimit::Bounded(5));
+		TEST_REQUIRE(plan->Buffering(wide));
+		const Ceiling bounded{plan, Producer::Decoder, plan->Tracks()[0]};
+		TEST_REQUIRE(bounded.Frames() == 6);
+		TEST_REQUIRE(bounded.Packets() == 5);
+		const Ceiling boundedDemux{plan, Producer::Demuxer, plan->Tracks()[0]};
+		TEST_REQUIRE(boundedDemux.Packets() == 5);
+		return 0;
+	}
 }
 
 int main(int argc, char** argv) {
@@ -219,6 +278,7 @@ int main(int argc, char** argv) {
 		TestEntry{"test_packet_ceilings_do_not_query_memory", test_packet_ceilings_do_not_query_memory},
 		TestEntry{"test_full_resources_keep_bounded_video_capacity", test_full_resources_keep_bounded_video_capacity},
 		TestEntry{"test_buffering_policy_overrides_are_independent", test_buffering_policy_overrides_are_independent},
+		TestEntry{"test_budget_scales_automatic_queues_both_ways", test_budget_scales_automatic_queues_both_ways},
 	};
 	return RunSelectedTest(argc, argv, tests);
 }

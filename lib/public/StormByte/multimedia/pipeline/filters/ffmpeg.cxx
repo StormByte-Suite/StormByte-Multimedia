@@ -280,7 +280,9 @@ bool FFmpeg::Failed() const noexcept {
 void FFmpeg::BindPlan(StormByte::Safe::Shared<const Pipeline::Plan> plan) noexcept {
 	m_plan = std::move(plan);
 	if (m_plan)
-		m_state->pipe.Buffering(m_plan->Buffering(), InputCeiling());
+		m_state->pipe.Buffering(
+			StormByte::Multimedia::Backend::Pipeline::Ceiling::AdmitOneItem(*m_plan, m_plan->Buffering()),
+			InputCeiling());
 }
 
 const StormByte::Safe::Optional<StormByte::Safe::String>& FFmpeg::Error() const noexcept {
@@ -297,8 +299,14 @@ StormByte::Size FFmpeg::InputCeiling() const noexcept {
 		return m_plan->Buffering().VideoFrames().Resolve(automatic);
 	}
 	if (m_receives.Has(Kind::Frame) || m_receives.Has(Kind::Packet)) {
-		const auto automatic = static_cast<StormByte::Size>(
+		const auto profile = static_cast<StormByte::Size>(
 			StormByte::Multimedia::Backend::Pipeline::Ceiling::ResourceFrames(usage, 32));
+		const auto automatic = m_plan
+			? static_cast<StormByte::Size>(StormByte::Multimedia::Backend::Pipeline::Ceiling::BudgetedItems(
+				static_cast<std::size_t>(profile),
+				StormByte::Multimedia::Backend::Pipeline::Ceiling::Allowance(*m_plan),
+				16 * 1024, 32))
+			: profile;
 		return m_plan ? m_plan->Buffering().Packets().Resolve(automatic) : automatic;
 	}
 	return 0;

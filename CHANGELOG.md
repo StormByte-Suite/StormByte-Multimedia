@@ -54,6 +54,22 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
   stays four device windows and is the lookback kept across a pressure
   flush. Both require the unreleased Buffer writer. The Buffer version pin
   stays at 4.0.0 until the next bump.
+- Automatic queue depths follow a supplied byte allowance instead of the
+  fixed profile of 27 video frames and 8 packets. `QueueBytes` is that
+  per-queue allowance; when it is unset, a limited `Budget` is divided
+  across the plan's audio and video lanes (three queues each). Video depth
+  is the allowance divided by the source frame weight (2 bytes per pixel),
+  clamped to [2, 240]: a 386p frame goes deep inside a modest allowance and
+  a 4K frame stays at a handful. Packet, audio and demux depths assume
+  16 KiB per item and clamp to [2, 32], so extra RAM cannot leave remuxed
+  audio tens of seconds ahead of the encode. Explicit `Bounded` and
+  `Unlimited` limits are unchanged, and a plan with neither `QueueBytes`
+  nor a limited `Budget` keeps the previous profile. A configured
+  `QueueBytes` smaller than one source frame is raised to that frame when
+  the queue is installed, so a single frame is not rejected; the shared
+  budget is not raised. Alchemist should leave the element limits on
+  Automatic and pass its own per-queue `QueueBytes` plus the session
+  `Budget`.
 
 [3.3.3]: https://github.com/StormByte-Suite/StormByte-Multimedia/compare/3.3.2...3.3.3
 
