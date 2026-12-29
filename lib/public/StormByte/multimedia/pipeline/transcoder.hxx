@@ -748,14 +748,17 @@ namespace StormByte {
 					/**
 					 * @brief Selects a resource policy before @ref Run.
 					 * @param usage Full uses every logical processor for each software
-					 *        video decoder and encoder. Medium uses 60 percent
-					 *        and Low 40 percent, truncated, at least one.
-					 *        Picture height does not reduce that count.
+					 *        video encoder. Medium uses 60 percent and Low 40
+					 *        percent, truncated, at least one. Picture height
+					 *        does not reduce that count. Software video
+					 *        decoders stay on FFmpeg's automatic thread count.
 					 *
-					 * Full gives every software video decoder and encoder the whole
+					 * Full gives every software video encoder the whole
 					 * logical-processor count, written explicitly rather than left
-					 * to FFmpeg's automatic zero. Medium uses 60 percent and Low
-					 * 40 percent. Picture height does not reduce that count.
+					 * to FFmpeg's automatic zero. A software video decoder keeps
+					 * that automatic count: FFmpeg already uses the machine and
+					 * stops at 16, and a higher explicit count only adds delay.
+					 * Medium uses 60 percent and Low 40 percent for encoders.
 					 * Hardware, audio and codecs without frame or slice threads
 					 * stay at one CPU thread. Raw-video queues keep their existing
 					 * profile, and VMAF still reduces its extractor pool in Medium
@@ -786,8 +789,8 @@ namespace StormByte {
 					 * that many cores for this one item, not divided by height.
 					 * Each software video encoder receives it through its own
 					 * option (x265 pool and frame threads, VP9 row workers, SVT-AV1 level,
-					 * Kvazaar threads). A decoder with frame or slice threads
-					 * receives the same count. Hardware, audio, subtitles and
+					 * Kvazaar threads). A software video decoder keeps FFmpeg's
+					 * automatic thread count. Hardware, audio, subtitles and
 					 * codecs without a threaded implementation stay at one
 					 * CPU thread. This is not a hard OS affinity.
 					 */

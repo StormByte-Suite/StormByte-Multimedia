@@ -388,7 +388,6 @@ StormByte::Multimedia::Backend::Pipeline::Demuxer::OpenDecoder(
 		decoder.Fail("decoder implementation does not match source codec");
 		return {};
 	}
-	const auto plan = decoder.Plan();
 	const bool video = params->CodecType() == AVMEDIA_TYPE_VIDEO;
 	const auto decoderName = codec->name ? std::string_view{codec->name} : std::string_view{};
 	const auto hardwareName = [&](std::string_view name) noexcept {
@@ -400,9 +399,12 @@ StormByte::Multimedia::Backend::Pipeline::Demuxer::OpenDecoder(
 			|| ends("_dxva2") || ends("_vulkan") || ends("_amf");
 	};
 	const bool threaded = (codec->capabilities & (AV_CODEC_CAP_FRAME_THREADS | AV_CODEC_CAP_SLICE_THREADS)) != 0;
+	// FFmpeg's own automatic count already uses the machine and stops at 16.
+	// A larger explicit count is only a warning plus one extra frame of delay
+	// per thread, so a software video decoder keeps thread_count at 0.
 	unsigned threadCount = 1;
 	if (video && threaded && !hardwareName(decoderName))
-		threadCount = plan ? Ceiling::CpuBudget(*plan) : Ceiling::MaxThreads();
+		threadCount = 0;
 	auto opened = FFmpeg::AVDecoder::Open(
 		const_cast<::AVCodec*>(codec), *params, *m_ctx->format, decoder.Index(),
 		static_cast<int>(threadCount), decoder.Acceleration());
