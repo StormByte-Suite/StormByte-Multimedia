@@ -751,17 +751,19 @@ namespace StormByte {
 					 *        video encoder. Medium uses 60 percent and Low 40
 					 *        percent, truncated, at least one. Picture height
 					 *        does not reduce that count. libx265 receives it as its
-					 *        worker pool and up to 15 frame encoders. Software
-					 *        video decoders use frame threads capped at 16.
+					 *        worker pool, up to 15 frame encoders and up to 8
+					 *        lookahead threads. Software video decoders use
+					 *        frame threads capped at 8.
 					 *
 					 * Full gives every software video encoder the whole
 					 * logical-processor count. For libx265 that count is the
 					 * pool. FFmpeg copies `threads` into the frame-encoder
 					 * count, and one 4K wavefront cannot fill a 32-wide pool,
 					 * so the frame encoders are capped at 15 while the pool
-					 * keeps the budget. Decoders stay on frame threads, at
-					 * most 16, because a 4K HEVC picture returns ENOMEM above
-					 * that. Medium uses 60 percent and Low 40 percent.
+					 * keeps the budget. Lookahead takes up to 8 threads so it
+					 * does not stall those encoders. Decoders stay at 8 frame
+					 * threads: they only have to stay ahead of the encoder,
+					 * and a 4K HEVC picture returns ENOMEM above 16.
 					 * Hardware, audio and codecs without frame or slice threads
 					 * stay at one CPU thread. Raw-video queues keep their existing
 					 * profile, and VMAF still reduces its extractor pool in Medium
@@ -793,7 +795,7 @@ namespace StormByte {
 					 * Each software video encoder receives it through its own
 					 * option (x265 pool plus at most 15 frame encoders, VP9 row
 					 * workers, SVT-AV1 level, Kvazaar threads). Software video
-					 * decoders use frame threads capped at 16. Hardware, audio,
+					 * decoders use frame threads capped at 8. Hardware, audio,
 					 * subtitles and codecs without a threaded implementation
 					 * stay at one CPU thread. This is not a hard OS affinity.
 					 */

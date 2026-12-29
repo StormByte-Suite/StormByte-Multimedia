@@ -510,6 +510,11 @@ StormByte::Multimedia::Backend::Pipeline::OpenCodec(
 				// Do not set frame-threads. FFmpeg already copied the capped
 				// count above into frameNumThreads, and an x265-param would
 				// replace it. The pool is the budget; the frames fill it.
+				// Lookahead is the serial front of that pool. Leave it on one
+				// thread and the frame encoders sit idle on a 4K picture.
+				if (!fine.contains("lookahead-threads"))
+					blob.insert_or_assign("lookahead-threads",
+						std::to_string(std::min(frameThreads, 8u)));
 			}
 		}
 		else if (!blob.contains("pools") && !blob.contains("numa-pools")

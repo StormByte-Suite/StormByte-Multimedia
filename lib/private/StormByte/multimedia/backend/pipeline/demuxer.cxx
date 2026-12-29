@@ -400,11 +400,11 @@ StormByte::Multimedia::Backend::Pipeline::Demuxer::OpenDecoder(
 	};
 	const bool frameThreads = (codec->capabilities & AV_CODEC_CAP_FRAME_THREADS) != 0;
 	const bool sliceThreads = (codec->capabilities & AV_CODEC_CAP_SLICE_THREADS) != 0;
-	// Frame threading is what actually overlaps HEVC frames when the stream
-	// has no wavefront. Slice-only then runs on one core and the encoder
-	// waits. More than 16 frame threads makes HEVC return ENOMEM on a 4K
-	// picture, so the count stops there. FFmpeg picks frame when both are set.
-	constexpr unsigned kFrameThreads = 16;
+	// The encoder pool wants the cores. HEVC frame threads are one context
+	// each and they run on the same CPUs as that pool; past 8 they add
+	// contention instead of frames. 8 still stays ahead of a 4K x265, and
+	// it is under the 16 at which a 4K HEVC picture returns ENOMEM.
+	constexpr unsigned kFrameThreads = 8;
 	const auto plan = decoder.Plan();
 	const unsigned budget = plan ? Ceiling::CpuBudget(*plan) : Ceiling::MaxThreads();
 	unsigned threadCount = 1;
