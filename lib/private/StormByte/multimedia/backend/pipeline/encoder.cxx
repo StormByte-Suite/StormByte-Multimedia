@@ -528,12 +528,6 @@ StormByte::Multimedia::Backend::Pipeline::OpenCodec(
 		}
 	}
 
-	if (threadCount > 0 && implementationName == "libx264"
-		&& row && HasKey(row->tune_key) && FindOption(codec, row->tune_key)
-		&& !fine.contains("lookahead-threads")) {
-		blob.insert_or_assign("lookahead-threads", "1");
-	}
-
 	if (threadCount > 0 && implementationName == "libsvtav1"
 		&& row && HasKey(row->tune_key) && FindOption(codec, row->tune_key)
 		&& !fine.contains("lp")) {

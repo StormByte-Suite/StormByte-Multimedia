@@ -77,7 +77,7 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
   whole count. Picture height does not reduce it. Hardware, audio,
   subtitles and codecs without a threaded implementation stay at one CPU
   thread. x265 keeps the count as its pool and chooses frame threads from
-  that pool size. x264 keeps one lookahead thread. VP9 stays capped by its
+  that pool size. x264 lookahead threads stay automatic. VP9 stays capped by its
   row count. SVT-AV1 gets the matching level. A positive `ThreadBudget`
   replaces the profile as that per-item core ceiling. VMAF is capped by
   the same share.

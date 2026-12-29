@@ -785,8 +785,7 @@ namespace StormByte {
 					 * processor, 60 percent, or 40 percent. A positive value is
 					 * that many cores for this one item, not divided by height.
 					 * Each software video encoder receives it through its own
-					 * option (x265 pool and frame threads, x264 with one
-					 * lookahead thread, VP9 row workers, SVT-AV1 level,
+					 * option (x265 pool and frame threads, VP9 row workers, SVT-AV1 level,
 					 * Kvazaar threads). A decoder with frame or slice threads
 					 * receives the same count. Hardware, audio, subtitles and
 					 * codecs without a threaded implementation stay at one
