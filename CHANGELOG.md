@@ -76,6 +76,9 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
 - Estimate source-frame weight from inside `Ceiling`. The helper was a
   free function, so it could not read the private plan snapshot and the
   library failed to compile.
+- Do not dereference a plan snapshot that was never taken. A failed source
+  probe or an unknown destination container leaves it empty, and sizing the
+  queues from it crashed the rejection path.
 
 [3.3.3]: https://github.com/StormByte-Suite/StormByte-Multimedia/compare/3.3.2...3.3.3
 

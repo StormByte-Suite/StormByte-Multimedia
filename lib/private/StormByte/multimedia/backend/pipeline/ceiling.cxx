@@ -115,6 +115,11 @@ namespace {
 
 namespace StormByte::Multimedia::Backend::Pipeline {
 	std::size_t Ceiling::VideoFrameBytes(const Multimedia::Pipeline::Plan& plan) noexcept {
+		// Constructor leaves the snapshot empty when the source cannot be
+		// probed or the destination container is unknown. Snapshot() is then
+		// undefined.
+		if (!plan.m_snapshot)
+			return 0;
 		std::uint64_t bytes = 0;
 		for (const auto& stream : plan.Snapshot().Streams()) {
 			const auto video = stream.Video();
@@ -220,14 +225,16 @@ namespace StormByte::Multimedia::Backend::Pipeline {
 		for (const auto& track : plan.Tracks())
 			if (track && track->Type() == Type::Video)
 				++lanes;
-		for (const auto& stream : plan.Snapshot().Streams()) {
-			const auto video = stream.Video();
-			if (!video)
-				continue;
-			const auto& resolution = video->Resolution();
-			// Eight bytes/pixel covers common high-depth planar RGB/YUV plus padding.
-			frameBytes = std::max(frameBytes,
-				static_cast<std::size_t>(resolution.Width()) * resolution.Height() * 8);
+		if (plan.m_snapshot) {
+			for (const auto& stream : plan.Snapshot().Streams()) {
+				const auto video = stream.Video();
+				if (!video)
+					continue;
+				const auto& resolution = video->Resolution();
+				// Eight bytes/pixel covers common high-depth planar RGB/YUV plus padding.
+				frameBytes = std::max(frameBytes,
+					static_cast<std::size_t>(resolution.Width()) * resolution.Height() * 8);
+			}
 		}
 		return MemoryFrames(plan.Resources(), AvailableRam(), frameBytes,
 			std::max<std::size_t>(lanes, 1) * 3, fullFrames);
