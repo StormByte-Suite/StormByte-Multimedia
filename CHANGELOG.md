@@ -71,6 +71,12 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
   Automatic and pass its own per-queue `QueueBytes` plus the session
   `Budget`.
 
+### Fixed
+
+- Estimate source-frame weight from inside `Ceiling`. The helper was a
+  free function, so it could not read the private plan snapshot and the
+  library failed to compile.
+
 [3.3.3]: https://github.com/StormByte-Suite/StormByte-Multimedia/compare/3.3.2...3.3.3
 
 ## [3.3.2] - 2026-11-13

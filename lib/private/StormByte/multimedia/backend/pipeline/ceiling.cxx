@@ -111,8 +111,10 @@ namespace {
 	// About ten seconds at 24 fps, four seconds at 60. Lookahead fits;
 	// a 2 GiB allowance cannot queue minutes of decoded frames.
 	constexpr std::size_t VideoCap = 240;
+}
 
-	std::size_t VideoFrameBytes(const StormByte::Multimedia::Pipeline::Plan& plan) noexcept {
+namespace StormByte::Multimedia::Backend::Pipeline {
+	std::size_t Ceiling::VideoFrameBytes(const Multimedia::Pipeline::Plan& plan) noexcept {
 		std::uint64_t bytes = 0;
 		for (const auto& stream : plan.Snapshot().Streams()) {
 			const auto video = stream.Video();
@@ -134,9 +136,7 @@ namespace {
 		return static_cast<std::size_t>(std::min<std::uint64_t>(bytes,
 			std::numeric_limits<std::size_t>::max()));
 	}
-}
 
-namespace StormByte::Multimedia::Backend::Pipeline {
 	std::size_t Ceiling::AvailableRam() noexcept {
 		return HostAvailableRam();
 	}

@@ -296,6 +296,15 @@ namespace StormByte::Multimedia::Backend::Pipeline {
 			StormByte::Size Park() const noexcept;
 
 		private:
+			/**
+			 * @brief Heaviest source video frame, at two bytes per pixel.
+			 * @param plan Job intention. Geometry comes from its private snapshot.
+			 * @return Bytes, or zero when the snapshot has no usable video size.
+			 *
+			 * Must be a member: `Plan::Snapshot` is private and granted only to this class.
+			 */
+			static std::size_t VideoFrameBytes(const Multimedia::Pipeline::Plan& plan) noexcept;
+
 			StormByte::Size m_frames;	///< Frame hopper, or `0`
 			StormByte::Size m_packets;	///< Packet hopper, or `0`
 			StormByte::Size m_park;		///< Demux park, or `0`
