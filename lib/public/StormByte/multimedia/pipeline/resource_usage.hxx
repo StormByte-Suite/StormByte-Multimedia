@@ -73,8 +73,8 @@ namespace StormByte::Multimedia::Pipeline {
 	 * @ingroup multimedia_pipeline
 	 */
 	enum class STORMBYTE_MULTIMEDIA_PUBLIC ResourceUsage: unsigned char {
-		Full,		///< Keep native codec threading and all requested VMAF workers, with bounded queues.
-		Medium,		///< Target approximately half of available process CPUs.
-		Low			///< Target at most two available process CPUs.
+		Full,		///< Every logical processor for each software video codec, and all requested VMAF workers.
+		Medium,		///< 60 percent of the logical processors, truncated, at least one.
+		Low			///< 40 percent of the logical processors, truncated, at least one.
 	};
 }

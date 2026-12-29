@@ -95,10 +95,9 @@ using StormByte::Multimedia::Pipeline::SideData;
 using StormByte::Multimedia::Pipeline::SideDataKind;
 
 namespace {
-	// x265's own pool-size table. These are frame encoders, not extra pools:
-	// a pool of 4 with one frame thread leaves the workers idle on a small
-	// frame, which is why eight SD jobs sat near 40% CPU. The pool size stays
-	// the budget; the frame count only gives that pool enough rows to chew.
+	// x265's own pool-size table. These are frames in flight, not a smaller
+	// pool: the pool is the whole per-item CPU budget. One frame cannot
+	// keep that pool busy.
 	unsigned X265FrameThreads(unsigned pool, unsigned height) noexcept {
 		if (pool >= 24)
 			return height > 2000 ? 6u : 5u;
@@ -109,20 +108,6 @@ namespace {
 		if (pool >= 4)
 			return 2;
 		return 1;
-	}
-
-	bool EncodesTrack(const StormByte::Multimedia::Pipeline::Track& track) noexcept {
-		const auto* cfg = track.Config();
-		if (!cfg)
-			return false;
-		namespace Config = StormByte::Multimedia::Pipeline::Config;
-		if (const auto* video = dynamic_cast<const Config::Video*>(cfg))
-			return video->Codec() != nullptr;
-		if (const auto* audio = dynamic_cast<const Config::Audio*>(cfg))
-			return audio->Codec() != nullptr;
-		if (const auto* sub = dynamic_cast<const Config::Subtitle*>(cfg))
-			return sub->Codec() != nullptr;
-		return false;
 	}
 
 	bool HardwareEncoder(std::string_view name, const Tables::Encoder::EncoderDef* row) noexcept {
@@ -136,28 +121,19 @@ namespace {
 			|| ends("_d3d12va") || ends("_v4l2m2m") || ends("_vulkan");
 	}
 
-	// A host share replaces "Full means every core" for this job only.
-	// Hardware keeps one CPU thread; the device does the encode. Software
-	// video splits the share across encoded video tracks, then each family
-	// applies that number through its own option. Audio and subtitles take one.
+	// One item gets the whole CPU budget. Height does not shrink it: a 360p
+	// picture cannot fill every core, and the batch fills the machine by
+	// running several items. Hardware keeps one CPU thread. Audio and
+	// subtitles take one. VP9 still cannot use more workers than rows.
 	unsigned ScheduledThreads(const StormByte::Multimedia::Pipeline::Plan* plan,
 		const Tables::Encoder::EncoderDef* row, bool video, unsigned height) noexcept {
-		if (!plan)
-			return 0;
-		const unsigned budget = plan->ThreadBudget();
-		if (!budget)
-			return Ceiling::StageThreads(*plan, Ceiling::MaxThreads());
 		const std::string_view name = row ? std::string_view{row->name} : std::string_view{};
 		if (!video || HardwareEncoder(name, row))
 			return 1;
-		unsigned videos = 0;
-		for (const auto& track : plan->Tracks())
-			if (track && track->Type() == StormByte::Multimedia::Type::Video && EncodesTrack(*track))
-				++videos;
-		unsigned share = std::max(1u, budget / std::max(videos, 1u));
+		unsigned share = plan ? Ceiling::CpuBudget(*plan) : Ceiling::MaxThreads();
 		if (name == "libvpx-vp9")
 			share = Encoder::Vp9Workers(height, share);
-		return share;
+		return std::max(share, 1u);
 	}
 
 	std::optional<Property::Duration> TicksToPts(std::int64_t ticks, FFmpeg::AVRational timeBase) noexcept {

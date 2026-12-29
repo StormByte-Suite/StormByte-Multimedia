@@ -747,18 +747,19 @@ namespace StormByte {
 
 					/**
 					 * @brief Selects a resource policy before @ref Run.
-					 * @param usage Full, approximately half of available process CPUs,
-					 *        or at most two CPUs, with smaller frame queues for reduced modes.
+					 * @param usage Full uses every logical processor for each software
+					 *        video decoder and encoder. Medium uses 60 percent
+					 *        and Low 40 percent, truncated, at least one.
+					 *        Picture height does not reduce that count.
 					 *
-					 * Full keeps native codec threading defaults and all requested VMAF
-					 * workers (all process-available CPUs by default). Its raw-video queues
-					 * retain their 27-frame capacity and analytics input is capped at 32
-					 * looks, without shrinking either by available RAM. Medium and Low distribute
-					 * a best-effort thread budget across decode/encode lanes and reduce
-					 * queued frames and packets, including filter and analytics input.
-					 * VMAF also reduces its memory-intensive extractor pool (a half-CPU
-					 * target shared across video contexts in Medium and one worker in Low,
-					 * even with an explicit worker count).
+					 * Full gives every software video decoder and encoder the whole
+					 * logical-processor count, written explicitly rather than left
+					 * to FFmpeg's automatic zero. Medium uses 60 percent and Low
+					 * 40 percent. Picture height does not reduce that count.
+					 * Hardware, audio and codecs without frame or slice threads
+					 * stay at one CPU thread. Raw-video queues keep their existing
+					 * profile, and VMAF still reduces its extractor pool in Medium
+					 * and Low.
 					 * Encoder options are applied only when supported.
 					 * In reduced modes, raw-video queues share a RAM-aware reservation with
 					 * conservative frame sizing and a two-frame floor, and VMAF workers
@@ -780,12 +781,16 @@ namespace StormByte {
 					 * @brief Limits this job to @p threads logical processors.
 					 * @param threads Share for the whole job. Zero keeps the profile default.
 					 *
-					 * Must be set before @ref Run. Software encoders receive their
-					 * family's own control (x264 and x265 thread count, x265 pools
-					 * with one frame thread, VP9 row workers, SVT-AV1 level,
-					 * Kvazaar threads). Hardware encoders keep a single CPU-side
-					 * thread and do the work on the device. Decode uses a few
-					 * threads of the same share. This is not a hard OS affinity.
+					 * Must be set before @ref Run. Zero keeps the profile: every logical
+					 * processor, 60 percent, or 40 percent. A positive value is
+					 * that many cores for this one item, not divided by height.
+					 * Each software video encoder receives it through its own
+					 * option (x265 pool and frame threads, x264 with one
+					 * lookahead thread, VP9 row workers, SVT-AV1 level,
+					 * Kvazaar threads). A decoder with frame or slice threads
+					 * receives the same count. Hardware, audio, subtitles and
+					 * codecs without a threaded implementation stay at one
+					 * CPU thread. This is not a hard OS affinity.
 					 */
 					void ThreadBudget(unsigned threads) noexcept;
 

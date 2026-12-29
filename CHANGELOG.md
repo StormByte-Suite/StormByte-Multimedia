@@ -39,6 +39,22 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
 
 ## [Unreleased]
 
+### Changed
+
+- The CPU profile is an explicit thread count, never FFmpeg's automatic
+  zero. Full is every logical processor, Medium is 60 percent and Low is
+  40 percent, truncated, at least one. Every software video encoder, and
+  every decoder that implements frame or slice threads, receives that
+  whole count. Picture height does not reduce it: a 360p item and a 4K
+  item ask for the same pool, and a batch fills the machine by running
+  several items. Hardware, audio, subtitles and codecs without a threaded
+  implementation stay at one CPU thread. x265 keeps the count as its pool
+  and chooses frame threads from that pool size so the workers have frames
+  to encode. x264 keeps one lookahead thread. VP9 stays capped by its row
+  count. SVT-AV1 gets the matching level. Alchemist should set `Resources`
+  and leave `ThreadBudget` at zero. A positive `ThreadBudget` is an
+  explicit per-item core ceiling, still not divided by height.
+
 [Unreleased]: https://github.com/StormByte-Suite/StormByte-Multimedia/compare/3.3.3...HEAD
 
 ## [3.3.3] - 2026-12-27

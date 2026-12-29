@@ -75,6 +75,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -388,15 +389,20 @@ StormByte::Multimedia::Backend::Pipeline::Demuxer::OpenDecoder(
 		return {};
 	}
 	const auto plan = decoder.Plan();
-	unsigned threadCount = 0;
-	if (plan) {
-		// The encode owns the reserved cores. Decode of a small share stays
-		// at one thread; a job that reserved the machine may use a few.
-		if (const unsigned budget = plan->ThreadBudget())
-			threadCount = std::max(1u, std::min(4u, budget / 8));
-		else
-			threadCount = Ceiling::StageThreads(*plan, Ceiling::MaxThreads());
-	}
+	const bool video = params->CodecType() == AVMEDIA_TYPE_VIDEO;
+	const auto decoderName = codec->name ? std::string_view{codec->name} : std::string_view{};
+	const auto hardwareName = [&](std::string_view name) noexcept {
+		const auto ends = [&](std::string_view suffix) noexcept {
+			return name.size() >= suffix.size() && name.substr(name.size() - suffix.size()) == suffix;
+		};
+		return ends("_cuvid") || ends("_qsv") || ends("_vaapi") || ends("_v4l2m2m")
+			|| ends("_mediacodec") || ends("_videotoolbox") || ends("_d3d11va")
+			|| ends("_dxva2") || ends("_vulkan") || ends("_amf");
+	};
+	const bool threaded = (codec->capabilities & (AV_CODEC_CAP_FRAME_THREADS | AV_CODEC_CAP_SLICE_THREADS)) != 0;
+	unsigned threadCount = 1;
+	if (video && threaded && !hardwareName(decoderName))
+		threadCount = plan ? Ceiling::CpuBudget(*plan) : Ceiling::MaxThreads();
 	auto opened = FFmpeg::AVDecoder::Open(
 		const_cast<::AVCodec*>(codec), *params, *m_ctx->format, decoder.Index(),
 		static_cast<int>(threadCount), decoder.Acceleration());

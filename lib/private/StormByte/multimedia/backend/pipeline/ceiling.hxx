@@ -140,10 +140,23 @@ namespace StormByte::Multimedia::Backend::Pipeline {
 			 * @brief Resolve a requested level against OS-visible logical processors.
 			 * @param usage Resource policy.
 			 * @param available Logical processor count; zero is treated as one.
-			 * @return Full count, half rounded down (minimum one), or at most two.
+			 * @return Full count, 60 percent, or 40 percent, truncated, at least one.
+			 *
+			 * The result is the thread count for one item. Picture height does
+			 * not reduce it: a batch fills the machine by running several items.
 			 */
 			static unsigned ResourceThreads(Multimedia::Pipeline::ResourceUsage usage,
 				unsigned available) noexcept;
+
+			/**
+			 * @brief Per-item CPU budget for a plan.
+			 * @param plan Closed job intention.
+			 * @return Explicit core count, at least one. A host ThreadBudget
+			 *         wins; otherwise the resource profile is applied to the
+			 *         logical processors. Never zero, which would leave FFmpeg
+			 *         to pick its own automatic count.
+			 */
+			static unsigned CpuBudget(const Multimedia::Pipeline::Plan& plan) noexcept;
 
 			/**
 			 * @brief Divide a policy budget across concurrently active decode/encode stages.

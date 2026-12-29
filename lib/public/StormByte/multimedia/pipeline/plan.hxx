@@ -588,8 +588,9 @@ namespace StormByte {
 					 * @return Threads, or zero when the host did not reserve a share.
 					 *
 					 * Stored in reserved policy bits so the Plan layout stays stable.
-					 * Zero keeps the resource-profile default: Full may use every
-					 * logical processor. A positive value is the whole job, not one stage.
+					 * Zero keeps the resource profile: every logical processor,
+					 * 60 percent, or 40 percent. A positive value is the whole
+					 * per-item core count and is not divided by picture height.
 					 */
 					inline unsigned ThreadBudget() const noexcept {
 						unsigned threads = 0;

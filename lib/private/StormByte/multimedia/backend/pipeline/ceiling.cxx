@@ -283,11 +283,17 @@ namespace StormByte::Multimedia::Backend::Pipeline {
 			case Multimedia::Pipeline::ResourceUsage::Full:
 				return available;
 			case Multimedia::Pipeline::ResourceUsage::Medium:
-				return std::max(available / 2, 1u);
+				return std::max(available * 60 / 100, 1u);
 			case Multimedia::Pipeline::ResourceUsage::Low:
-				return std::min(available, 2u);
+				return std::max(available * 40 / 100, 1u);
 		}
 		return available;
+	}
+
+	unsigned Ceiling::CpuBudget(const Multimedia::Pipeline::Plan& plan) noexcept {
+		if (const unsigned budget = plan.ThreadBudget())
+			return budget;
+		return ResourceThreads(plan.Resources(), MaxThreads());
 	}
 
 	unsigned Ceiling::StageThreads(Multimedia::Pipeline::ResourceUsage usage,
