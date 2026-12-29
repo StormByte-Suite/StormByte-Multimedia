@@ -39,30 +39,6 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
 
 ## [Unreleased]
 
-### Changed
-
-- The CPU profile is an explicit thread count, never FFmpeg's automatic
-  zero. Full is every logical processor, Medium is 60 percent and Low is
-  40 percent, truncated, at least one. Every software video encoder, and
-  every decoder that implements frame or slice threads, receives that
-  whole count. Picture height does not reduce it: a 360p item and a 4K
-  item ask for the same pool, and a batch fills the machine by running
-  several items. Hardware, audio, subtitles and codecs without a threaded
-  implementation stay at one CPU thread. x265 keeps the count as its pool
-  and chooses frame threads from that pool size so the workers have frames
-  to encode. x264 keeps one lookahead thread. VP9 stays capped by its row
-  count. SVT-AV1 gets the matching level. Alchemist should set `Resources`
-  and leave `ThreadBudget` at zero. A positive `ThreadBudget` is an
-  explicit per-item core ceiling, still not divided by height.
-
-### Fixed
-
-- A Full job may still FineTune a thread key (`lp`, `threads` and the other
-  encoder thread options). Medium, Low and an explicit `ThreadBudget` keep
-  rejecting that override. The blanket rejection was failing SVT-AV1 cancel
-  and the VP9 explicit-thread encode as soon as Full itself wrote a thread
-  count.
-
 [Unreleased]: https://github.com/StormByte-Suite/StormByte-Multimedia/compare/3.3.3...HEAD
 
 ## [3.3.3] - 2026-12-27
@@ -94,19 +70,17 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
   budget is not raised. Alchemist should leave the element limits on
   Automatic and pass its own per-queue `QueueBytes` plus the session
   `Budget`.
-- A host can reserve a per-job CPU share with `ThreadBudget`. Zero still
-  means the profile default, so Full alone may use every logical processor.
-  A positive share is applied per encoder family: x264 and x265 get that
-  many threads, x265 also sets `pools` and keeps one frame thread, VP9 is
-  capped by its row count, SVT-AV1 gets the matching parallelism level,
-  and Kvazaar gets `threads`. Hardware encoders (NVENC, QSV, VAAPI,
-  VideoToolbox, AMF and the other device backends) keep one CPU-side
-  thread. Decode uses one thread on a small share and at most four on a
-  large one. VMAF is capped by the same share.
-- x265 keeps the reserved share as its worker pool and picks frame threads
-  from that pool size instead of forcing one frame. One frame cannot fill a
-  pool on a small picture, so eight SD encodes left the machine near half
-  idle. A 4-thread share now uses two frames; a 31-thread 4K share uses six.
+- The CPU profile is an explicit thread count, never FFmpeg's automatic
+  zero. Full is every logical processor, Medium is 60 percent and Low is
+  40 percent, truncated, at least one. Every software video encoder, and
+  every decoder that implements frame or slice threads, receives that
+  whole count. Picture height does not reduce it. Hardware, audio,
+  subtitles and codecs without a threaded implementation stay at one CPU
+  thread. x265 keeps the count as its pool and chooses frame threads from
+  that pool size. x264 keeps one lookahead thread. VP9 stays capped by its
+  row count. SVT-AV1 gets the matching level. A positive `ThreadBudget`
+  replaces the profile as that per-item core ceiling. VMAF is capped by
+  the same share.
 
 ### Fixed
 
@@ -116,6 +90,9 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
 - Do not dereference a plan snapshot that was never taken. A failed source
   probe or an unknown destination container leaves it empty, and sizing the
   queues from it crashed the rejection path.
+- Rejecting every FineTune thread key whenever a thread count was written
+  failed SVT-AV1 cancel and the VP9 explicit-thread encode. Full may set
+  those keys; Medium, Low and an explicit `ThreadBudget` still cannot.
 
 [3.3.3]: https://github.com/StormByte-Suite/StormByte-Multimedia/compare/3.3.2...3.3.3
 
