@@ -750,17 +750,18 @@ namespace StormByte {
 					 * @param usage Full uses every logical processor for each software
 					 *        video encoder. Medium uses 60 percent and Low 40
 					 *        percent, truncated, at least one. Picture height
-					 *        does not reduce that count. A slice-threaded decoder
-					 *        (HEVC, VP9, AV1) receives the same share. H.264 and
-					 *        frame-only decoders stay capped at 16.
+					 *        does not reduce that count. libx265 receives it as its
+					 *        pool and keeps frame threads automatic. Software
+					 *        video decoders use frame threads capped at 16.
 					 *
 					 * Full gives every software video encoder the whole
-					 * logical-processor count, written explicitly rather than left
-					 * to FFmpeg's automatic zero. HEVC, VP9 and AV1 decode with
-					 * slice threads at that same count: frame threads stall on
-					 * references and HEVC runs out of memory above 16 on a 4K
-					 * picture. H.264 slice threads and frame-only decoders stay
-					 * at 16. Medium uses 60 percent and Low 40 percent.
+					 * logical-processor count. libx265 gets that count as
+					 * `pools` only: FFmpeg's thread_count and an explicit
+					 * frame-thread count both leave the pool idle on a 4K
+					 * picture. Decoders stay on frame threads, at most 16,
+					 * so a 4K HEVC frame does not fail with ENOMEM and a
+					 * stream without wavefront is not stuck on one core.
+					 * Medium uses 60 percent and Low 40 percent.
 					 * Hardware, audio and codecs without frame or slice threads
 					 * stay at one CPU thread. Raw-video queues keep their existing
 					 * profile, and VMAF still reduces its extractor pool in Medium
@@ -790,12 +791,11 @@ namespace StormByte {
 					 * processor, 60 percent, or 40 percent. A positive value is
 					 * that many cores for this one item, not divided by height.
 					 * Each software video encoder receives it through its own
-					 * option (x265 pool and frame threads, VP9 row workers, SVT-AV1 level,
-					 * Kvazaar threads). HEVC, VP9 and AV1 decode with slice
-					 * threads at that count. H.264 and frame-only decoders
-					 * stay capped at 16. Hardware, audio, subtitles and
-					 * codecs without a threaded implementation stay at one
-					 * CPU thread. This is not a hard OS affinity.
+					 * option (x265 pool, with frame threads left automatic; VP9 row
+					 * workers; SVT-AV1 level; Kvazaar threads). Software video
+					 * decoders use frame threads capped at 16. Hardware, audio,
+					 * subtitles and codecs without a threaded implementation
+					 * stay at one CPU thread. This is not a hard OS affinity.
 					 */
 					void ThreadBudget(unsigned threads) noexcept;
 

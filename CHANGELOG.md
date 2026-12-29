@@ -73,13 +73,13 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
 - The CPU profile is an explicit thread count, never FFmpeg's automatic
   zero. Full is every logical processor, Medium is 60 percent and Low is
   40 percent, truncated, at least one. Every software video encoder
-  receives that whole count. A software decoder with slice threads
-  (HEVC, VP9, AV1) receives that same count as slice workers, so one 4K
-  frame can use the cores without a decoder context per thread. H.264
-  slice workers and frame-only decoders stay capped at 16: HEVC frame
-  threads return ENOMEM above that on a 4K picture, and H.264 slice
-  threading is unreliable above it. Picture height does not reduce the
-  encoder count. Hardware, audio,
+  receives that whole count as its pool, and its frame-thread count stays
+  automatic: writing it, or copying the pool into FFmpeg's thread_count,
+  makes x265 schedule frames instead of filling the pool, so a 4K encode
+  leaves most cores idle. A software video decoder keeps frame threading,
+  capped at 16, because HEVC returns ENOMEM above that on a 4K picture and
+  slice-only decoding stays on one core when the stream has no wavefront.
+  Picture height does not reduce the encoder pool. Hardware, audio,
   subtitles and codecs without a threaded implementation stay at one CPU
   thread. x265 keeps the count as its pool and chooses frame threads from
   that pool size. x264 lookahead threads stay automatic. VP9 stays capped by its

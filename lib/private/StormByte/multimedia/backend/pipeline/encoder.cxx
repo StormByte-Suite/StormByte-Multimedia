@@ -95,21 +95,6 @@ using StormByte::Multimedia::Pipeline::SideData;
 using StormByte::Multimedia::Pipeline::SideDataKind;
 
 namespace {
-	// x265's own pool-size table. These are frames in flight, not a smaller
-	// pool: the pool is the whole per-item CPU budget. One frame cannot
-	// keep that pool busy.
-	unsigned X265FrameThreads(unsigned pool, unsigned height) noexcept {
-		if (pool >= 24)
-			return height > 2000 ? 6u : 5u;
-		if (pool >= 16)
-			return 4;
-		if (pool >= 8)
-			return 3;
-		if (pool >= 4)
-			return 2;
-		return 1;
-	}
-
 	bool HardwareEncoder(std::string_view name, const Tables::Encoder::EncoderDef* row) noexcept {
 		if (row && row->features.Has(Feature::HardwareAcceleration))
 			return true;
@@ -497,16 +482,19 @@ StormByte::Multimedia::Backend::Pipeline::OpenCodec(
 	const bool explicitThreadCount = implementationName == "libx264" || implementationName == "libx265"
 		|| implementationName == "libopenh264" || implementationName == "libaom-av1"
 		|| implementationName == "libvpx" || implementationName == "libvpx-vp9";
-	if (threadCount == 0 && explicitThreadCount && !fine.contains("threads")) {
+	// libx265 treats AVCodecContext.thread_count as frameNumThreads. A forced
+	// count, even a small one, overrides the frame scheduler that actually
+	// fills the pool. Leave it at zero and size only the pool.
+	const int openThreads = implementationName == "libx265" ? 0 : static_cast<int>(threadCount);
+	if (threadCount == 0 && explicitThreadCount && implementationName != "libx265"
+		&& !fine.contains("threads")) {
 		unsigned workers = Ceiling::MaxThreads();
-		if (implementationName == "libx265" && workers >= 16)
-			workers = 15;
 		if (implementationName == "libvpx-vp9")
 			workers = Encoder::Vp9Workers(static_cast<unsigned>(std::max(params.Height(), 0)), workers);
 		opts.emplace("threads", std::to_string(workers));
 	}
-	else if (threadCount > 0 && FindOption(codec, "threads") && !fine.contains("threads"))
-		opts.insert_or_assign("threads", std::to_string(threadCount));
+	else if (openThreads > 0 && FindOption(codec, "threads") && !fine.contains("threads"))
+		opts.insert_or_assign("threads", std::to_string(openThreads));
 
 	const bool pack = row && HasKey(row->tune_key);
 	if (implementationName == "libx265") {
@@ -516,9 +504,8 @@ StormByte::Multimedia::Backend::Pipeline::OpenCodec(
 			if (FindOption(codec, row->tune_key)) {
 				if (!fine.contains("pools"))
 					blob.insert_or_assign("pools", std::to_string(threadCount));
-				if (!fine.contains("frame-threads"))
-					blob.insert_or_assign("frame-threads", std::to_string(
-						X265FrameThreads(threadCount, static_cast<unsigned>(std::max(params.Height(), 0)))));
+				// frame-threads stays automatic. x265 sizes it from the pool;
+				// an explicit value leaves most of the pool asleep.
 			}
 		}
 		else if (!blob.contains("pools") && !blob.contains("numa-pools")
@@ -665,7 +652,7 @@ StormByte::Multimedia::Backend::Pipeline::OpenCodec(
 		options.emplace(StormByte::Safe::String{key}, StormByte::Safe::String{value});
 	auto opened = StormByte::Multimedia::FFmpeg::AVEncoder::Open(
 		row->name, params, owner.Index(), options, timeBase, firstFrame,
-		static_cast<int>(threadCount), frameRate);
+		static_cast<int>(openThreads), frameRate);
 	if (!opened.has_value()) {
 		if (opened.error())
 			owner.Fail(opened.error()->what());

@@ -400,25 +400,17 @@ StormByte::Multimedia::Backend::Pipeline::Demuxer::OpenDecoder(
 	};
 	const bool frameThreads = (codec->capabilities & AV_CODEC_CAP_FRAME_THREADS) != 0;
 	const bool sliceThreads = (codec->capabilities & AV_CODEC_CAP_SLICE_THREADS) != 0;
-	// Frame threading keeps one decoder context per thread. HEVC returns
-	// ENOMEM above 16 on a 4K picture, and those threads stall on references
-	// so a single 4K frame never fills the machine. Slice threading (WPP)
-	// shares one context and scales across the rows, so it takes the budget.
-	// H.264 slice threading is unreliable above 16. Frame-only codecs stay
-	// on frame threads, capped at 16.
+	// Frame threading is what actually overlaps HEVC frames when the stream
+	// has no wavefront. Slice-only then runs on one core and the encoder
+	// waits. More than 16 frame threads makes HEVC return ENOMEM on a 4K
+	// picture, so the count stops there. FFmpeg picks frame when both are set.
 	constexpr unsigned kFrameThreads = 16;
 	const auto plan = decoder.Plan();
 	const unsigned budget = plan ? Ceiling::CpuBudget(*plan) : Ceiling::MaxThreads();
 	unsigned threadCount = 1;
-	int threadType = FF_THREAD_FRAME;
-	if (video && !hardwareName(decoderName) && sliceThreads
-		&& codec->id != AV_CODEC_ID_H264) {
-		threadType = FF_THREAD_SLICE;
-		threadCount = std::max(budget, 1u);
-	} else if (video && !hardwareName(decoderName) && (sliceThreads || frameThreads)) {
-		threadType = sliceThreads ? FF_THREAD_SLICE : FF_THREAD_FRAME;
-		threadCount = std::min(budget, kFrameThreads);
-	}
+	int threadType = FF_THREAD_FRAME | FF_THREAD_SLICE;
+	if (video && !hardwareName(decoderName) && (frameThreads || sliceThreads))
+		threadCount = std::min(std::max(budget, 1u), kFrameThreads);
 	auto opened = FFmpeg::AVDecoder::Open(
 		const_cast<::AVCodec*>(codec), *params, *m_ctx->format, decoder.Index(),
 		static_cast<int>(threadCount), decoder.Acceleration(), threadType);
