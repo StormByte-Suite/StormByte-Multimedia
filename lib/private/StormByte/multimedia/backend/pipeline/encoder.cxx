@@ -136,7 +136,7 @@ namespace {
 			return 1;
 		unsigned videos = 0;
 		for (const auto& track : plan->Tracks())
-			if (track && track->Type() == Type::Video && EncodesTrack(*track))
+			if (track && track->Type() == StormByte::Multimedia::Type::Video && EncodesTrack(*track))
 				++videos;
 		unsigned share = std::max(1u, budget / std::max(videos, 1u));
 		if (name == "libvpx-vp9")
@@ -397,7 +397,7 @@ StormByte::Multimedia::Backend::Pipeline::OpenCodec(
 		timeBase = FFmpeg::AVRational{1, denominator};
 	}
 	const auto plan = owner.Plan();
-	const bool video = owner.Destination().Type() == Type::Video;
+	const bool video = owner.Destination().Type() == StormByte::Multimedia::Type::Video;
 	const unsigned threadCount = ScheduledThreads(plan.get(), row, video,
 		static_cast<unsigned>(std::max(params.Height(), 0)));
 
