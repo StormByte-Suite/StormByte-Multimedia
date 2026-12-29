@@ -482,13 +482,16 @@ StormByte::Multimedia::Backend::Pipeline::OpenCodec(
 	const bool explicitThreadCount = implementationName == "libx264" || implementationName == "libx265"
 		|| implementationName == "libopenh264" || implementationName == "libaom-av1"
 		|| implementationName == "libvpx" || implementationName == "libvpx-vp9";
-	// libx265 treats AVCodecContext.thread_count as frameNumThreads. A forced
-	// count, even a small one, overrides the frame scheduler that actually
-	// fills the pool. Leave it at zero and size only the pool.
-	const int openThreads = implementationName == "libx265" ? 0 : static_cast<int>(threadCount);
-	if (threadCount == 0 && explicitThreadCount && implementationName != "libx265"
-		&& !fine.contains("threads")) {
+	// libx265 copies this into frameNumThreads. One frame's wavefront cannot
+	// fill a 32-core pool, and more than 15 frame encoders is the point at
+	// which a 4K picture stops scaling. The pool below still gets the budget.
+	const unsigned frameThreads = implementationName == "libx265"
+		? std::min(threadCount, 15u) : threadCount;
+	const int openThreads = static_cast<int>(frameThreads);
+	if (threadCount == 0 && explicitThreadCount && !fine.contains("threads")) {
 		unsigned workers = Ceiling::MaxThreads();
+		if (implementationName == "libx265" && workers >= 16)
+			workers = 15;
 		if (implementationName == "libvpx-vp9")
 			workers = Encoder::Vp9Workers(static_cast<unsigned>(std::max(params.Height(), 0)), workers);
 		opts.emplace("threads", std::to_string(workers));
@@ -504,8 +507,9 @@ StormByte::Multimedia::Backend::Pipeline::OpenCodec(
 			if (FindOption(codec, row->tune_key)) {
 				if (!fine.contains("pools"))
 					blob.insert_or_assign("pools", std::to_string(threadCount));
-				// frame-threads stays automatic. x265 sizes it from the pool;
-				// an explicit value leaves most of the pool asleep.
+				// Do not set frame-threads. FFmpeg already copied the capped
+				// count above into frameNumThreads, and an x265-param would
+				// replace it. The pool is the budget; the frames fill it.
 			}
 		}
 		else if (!blob.contains("pools") && !blob.contains("numa-pools")

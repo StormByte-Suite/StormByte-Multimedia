@@ -73,16 +73,16 @@ Original Multimedia sources are dual-licensed LGPL-3.0-or-later or commercial. T
 - The CPU profile is an explicit thread count, never FFmpeg's automatic
   zero. Full is every logical processor, Medium is 60 percent and Low is
   40 percent, truncated, at least one. Every software video encoder
-  receives that whole count as its pool, and its frame-thread count stays
-  automatic: writing it, or copying the pool into FFmpeg's thread_count,
-  makes x265 schedule frames instead of filling the pool, so a 4K encode
-  leaves most cores idle. A software video decoder keeps frame threading,
-  capped at 16, because HEVC returns ENOMEM above that on a 4K picture and
-  slice-only decoding stays on one core when the stream has no wavefront.
-  Picture height does not reduce the encoder pool. Hardware, audio,
+  receives that whole count as its worker pool. libx265 also gets up to
+  15 frame encoders, which is what actually keeps that pool busy: one
+  frame's wavefront cannot occupy 32 cores, and FFmpeg copies `threads`
+  into the frame-encoder count, so the pool and the frame count are not
+  the same number. A software video decoder keeps frame threading, capped
+  at 16, because HEVC returns ENOMEM above that on a 4K picture. Picture
+  height does not reduce the encoder pool. Hardware, audio,
   subtitles and codecs without a threaded implementation stay at one CPU
-  thread. x265 keeps the count as its pool and chooses frame threads from
-  that pool size. x264 lookahead threads stay automatic. VP9 stays capped by its
+  thread. x265 keeps the budget as its pool and uses at most 15 frame
+  encoders. x264 lookahead threads stay automatic. VP9 stays capped by its
   row count. SVT-AV1 gets the matching level. A positive `ThreadBudget`
   replaces the profile as that per-item core ceiling. VMAF is capped by
   the same share.

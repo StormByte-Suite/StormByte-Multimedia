@@ -751,17 +751,17 @@ namespace StormByte {
 					 *        video encoder. Medium uses 60 percent and Low 40
 					 *        percent, truncated, at least one. Picture height
 					 *        does not reduce that count. libx265 receives it as its
-					 *        pool and keeps frame threads automatic. Software
+					 *        worker pool and up to 15 frame encoders. Software
 					 *        video decoders use frame threads capped at 16.
 					 *
 					 * Full gives every software video encoder the whole
-					 * logical-processor count. libx265 gets that count as
-					 * `pools` only: FFmpeg's thread_count and an explicit
-					 * frame-thread count both leave the pool idle on a 4K
-					 * picture. Decoders stay on frame threads, at most 16,
-					 * so a 4K HEVC frame does not fail with ENOMEM and a
-					 * stream without wavefront is not stuck on one core.
-					 * Medium uses 60 percent and Low 40 percent.
+					 * logical-processor count. For libx265 that count is the
+					 * pool. FFmpeg copies `threads` into the frame-encoder
+					 * count, and one 4K wavefront cannot fill a 32-wide pool,
+					 * so the frame encoders are capped at 15 while the pool
+					 * keeps the budget. Decoders stay on frame threads, at
+					 * most 16, because a 4K HEVC picture returns ENOMEM above
+					 * that. Medium uses 60 percent and Low 40 percent.
 					 * Hardware, audio and codecs without frame or slice threads
 					 * stay at one CPU thread. Raw-video queues keep their existing
 					 * profile, and VMAF still reduces its extractor pool in Medium
@@ -791,8 +791,8 @@ namespace StormByte {
 					 * processor, 60 percent, or 40 percent. A positive value is
 					 * that many cores for this one item, not divided by height.
 					 * Each software video encoder receives it through its own
-					 * option (x265 pool, with frame threads left automatic; VP9 row
-					 * workers; SVT-AV1 level; Kvazaar threads). Software video
+					 * option (x265 pool plus at most 15 frame encoders, VP9 row
+					 * workers, SVT-AV1 level, Kvazaar threads). Software video
 					 * decoders use frame threads capped at 16. Hardware, audio,
 					 * subtitles and codecs without a threaded implementation
 					 * stay at one CPU thread. This is not a hard OS affinity.
